@@ -1,0 +1,2170 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DWIBASA - Absensi Home Tutor</title>
+  <meta name="theme-color" content="#C7B8FA" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+  <!-- PWA Manifest sebagai Data URI -->
+  <link rel="manifest" href='data:application/manifest+json;utf8,{"name":"DWIBASA Home Tutor","short_name":"DWIBASA","start_url":".","display":"standalone","background_color":"#F8F7FC","theme_color":"#C7B8FA","icons":[{"src":"https://placehold.co/192x192/C7B8FA/18181B.png?text=DB","sizes":"192x192","type":"image/png"},{"src":"https://placehold.co/512x512/C7B8FA/18181B.png?text=DWIBASA","sizes":"512x512","type":"image/png"}]}' />
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              bg: '#F8F7FC',
+              lavender: '#C7B8FA',
+              lavenderSoft: '#E9E2FE',
+              pink: '#F4B8E4',
+              amber: '#FFE082',
+              mint: '#B9F3D0',
+              dark: '#18181B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Reset & Overlay penuh untuk menutupi elemen bawaan Blogger */
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #F8F7FC;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: #18181B;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #dwibasa-app-root {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: #F8F7FC;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    /* Scrollbar halus */
+    #dwibasa-app-root::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    #dwibasa-app-root::-webkit-scrollbar-thumb {
+      background: #D4D4D8;
+      border-radius: 999px;
+    }
+
+    /* Efek latar gradient lembut pada layar Login */
+    .bg-pastel-hero {
+      background: linear-gradient(145deg, #E9D5FF 0%, #F8F7FC 48%, #FEF3C7 100%);
+    }
+
+    /* Efek highlight teks judul */
+    .hl-lavender {
+      background-color: #D8CCF8;
+      padding: 0.08rem 0.5rem;
+      border-radius: 0.65rem;
+      display: inline-block;
+    }
+    .hl-amber {
+      background-color: #FFE082;
+      padding: 0.08rem 0.5rem;
+      border-radius: 0.65rem;
+      display: inline-block;
+    }
+    .hl-mint {
+      background-color: #B9F3D0;
+      padding: 0.08rem 0.5rem;
+      border-radius: 0.65rem;
+      display: inline-block;
+    }
+    .hl-pink {
+      background-color: #F4B8E4;
+      padding: 0.08rem 0.5rem;
+      border-radius: 0.65rem;
+      display: inline-block;
+    }
+
+    /* Animasi & transisi */
+    .fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Navigasi responsif */
+    .desktop-sidebar {
+      display: none;
+    }
+    .mobile-bottom-nav {
+      display: flex;
+    }
+    @media (min-width: 1024px) {
+      .desktop-sidebar {
+        display: flex;
+      }
+      .mobile-bottom-nav {
+        display: none;
+      }
+      .main-content-area {
+        margin-left: 270px;
+        padding-bottom: 2.5rem;
+      }
+    }
+    @media (max-width: 1023px) {
+      .main-content-area {
+        margin-left: 0;
+        padding-bottom: 6.5rem;
+      }
+    }
+
+    /* Camera mirror preview */
+    #camera-video {
+      transform: scaleX(-1);
+    }
+  </style>
+</head>
+<body>
+  <div id="dwibasa-app-root"></div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" style="position:fixed;top:16px;right:16px;z-index:100005;display:flex;flex-direction:column;gap:8px;max-width:90vw;"></div>
+
+  <!-- Modal Container -->
+  <div id="modal-container" style="position:fixed;inset:0;z-index:100002;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(24,24,27,0.45);backdrop-filter:blur(4px);"></div>
+
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+    // =========================================================================
+    // KONFIGURASI & SAKLAR DEPLOYMENT
+    // =========================================================================
+    const IS_PREVIEW = false; // Ubah ke false jika sudah mengisi Supabase URL & Anon Key
+    const SUPABASE_URL = "https://btirwbkcropfkklnpfdb.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ0aXJ3Ymtjcm9wZmtrbG5wZmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyODUxMzcsImV4cCI6MjExMzg2MTEzN30.hfJTHwbhlt_oq03OhuiV2Qrb5b-w-S5Eb1-YYF2RZI0";
+
+    const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith('http'))
+      ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    // Registrasi Service Worker via Blob untuk dukungan PWA Offline
+    if ('serviceWorker' in navigator) {
+      try {
+        const swCode = [
+          "const CACHE_NAME = 'dwibasa-pwa-v1';",
+          "self.addEventListener('install', (e) => { self.skipWaiting(); });",
+          "self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });",
+          "self.addEventListener('fetch', (e) => { e.respondWith(fetch(e.request).catch(() => new Response('Offline mode'))); });"
+        ].join('\n');
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      } catch (err) {
+        console.warn('SW registration skipped:', err);
+      }
+    }
+
+    // =========================================================================
+    // DATA MOCK & STATE GLOBAL (Lokal / Preview Mode)
+    // =========================================================================
+    const LOCAL_DB_KEY = 'dwibasa_db_v1';
+
+    function getCurrentDateStr(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d.toISOString().split('T')[0];
+    }
+
+    const DEFAULT_DB = {
+      app_settings: {
+        id: 'cfg-1',
+        institution_name: 'DWIBASA Home Tutor',
+        logo_url: '',
+        max_radius_meters: 500,
+        default_fee_per_session: 75000,
+      },
+      users_profile: [
+        {
+          id: 'tutor-1',
+          username: 'tutor1',
+          password_hash: '123456',
+          full_name: 'Nadia Putri, S.Pd',
+          role: 'tutor',
+          phone: '081234567890',
+          fee_per_session: 85000,
+          avatar_url: 'https://placehold.co/120x120/C7B8FA/18181B.png?text=NP',
+          is_active: true,
+        },
+        {
+          id: 'tutor-2',
+          username: 'tutor2',
+          password_hash: '123456',
+          full_name: 'Rizky Pratama, S.Hum',
+          role: 'tutor',
+          phone: '081298765432',
+          fee_per_session: 75000,
+          avatar_url: 'https://placehold.co/120x120/FFE082/18181B.png?text=RP',
+          is_active: true,
+        },
+        {
+          id: 'ortu-1',
+          username: 'ortu1',
+          password_hash: '123456',
+          full_name: 'Bunda Sarah Wijaya',
+          role: 'orang_tua',
+          phone: '081355667788',
+          fee_per_session: 0,
+          avatar_url: 'https://placehold.co/120x120/F4B8E4/18181B.png?text=SW',
+          is_active: true,
+        },
+        {
+          id: 'ortu-2',
+          username: 'ortu2',
+          password_hash: '123456',
+          full_name: 'Bapak Hendra Kusuma',
+          role: 'orang_tua',
+          phone: '081399887766',
+          fee_per_session: 0,
+          avatar_url: 'https://placehold.co/120x120/B9F3D0/18181B.png?text=HK',
+          is_active: true,
+        }
+      ],
+      students: [
+        {
+          id: 'stu-1',
+          parent_id: 'ortu-1',
+          student_name: 'Rafa Wijaya',
+          grade_level: 'SD Kelas 5',
+          address: 'Jl. Melati Indah No. 12, Tanjungsari',
+          latitude: -6.9012,
+          longitude: 107.7985,
+        },
+        {
+          id: 'stu-2',
+          parent_id: 'ortu-2',
+          student_name: 'Alisha Kusuma',
+          grade_level: 'SMP Kelas 8',
+          address: 'Perum Bumi Asri Blok B4, Tanjungsari',
+          latitude: -6.9055,
+          longitude: 107.8012,
+        }
+      ],
+      schedules: [
+        {
+          id: 'sch-1',
+          tutor_id: 'tutor-1',
+          student_id: 'stu-1',
+          subject: 'Bahasa Inggris Dasar',
+          day_of_week: 'Senin',
+          start_time: '15:30',
+          end_time: '17:00',
+          status: 'aktif',
+        },
+        {
+          id: 'sch-2',
+          tutor_id: 'tutor-1',
+          student_id: 'stu-2',
+          subject: 'Conversation & Grammar',
+          day_of_week: 'Rabu',
+          start_time: '16:00',
+          end_time: '17:30',
+          status: 'aktif',
+        },
+        {
+          id: 'sch-3',
+          tutor_id: 'tutor-2',
+          student_id: 'stu-1',
+          subject: 'Bahasa Indonesia & Literasi',
+          day_of_week: 'Jumat',
+          start_time: '14:00',
+          end_time: '15:30',
+          status: 'aktif',
+        }
+      ],
+      attendances: [
+        {
+          id: 'att-1',
+          schedule_id: 'sch-1',
+          tutor_id: 'tutor-1',
+          student_id: 'stu-1',
+          attendance_date: getCurrentDateStr(-2),
+          submitted_at: new Date(Date.now() - 2 * 86400000).toISOString(),
+          latitude: -6.9013,
+          longitude: 107.7986,
+          distance_meters: 18,
+          selfie_base64_or_url: 'https://placehold.co/400x300/C7B8FA/18181B.png?text=Selfie+Sesi+1',
+          lesson_notes: 'Belajar kosakata aktivitas sehari-hari (Daily Routines) dan latihan menyusun kalimat sederhana.',
+          earned_fee: 85000,
+          is_fee_paid: true,
+          status: 'hadir',
+        },
+        {
+          id: 'att-2',
+          schedule_id: 'sch-1',
+          tutor_id: 'tutor-1',
+          student_id: 'stu-1',
+          attendance_date: getCurrentDateStr(0),
+          submitted_at: new Date().toISOString(),
+          latitude: -6.9012,
+          longitude: 107.7984,
+          distance_meters: 12,
+          selfie_base64_or_url: 'https://placehold.co/400x300/FFE082/18181B.png?text=Selfie+Sesi+2',
+          lesson_notes: 'Latihan membaca cerita pendek bahasa Inggris dan tanya jawab lisan.',
+          earned_fee: 85000,
+          is_fee_paid: false,
+          status: 'hadir',
+        },
+        {
+          id: 'att-3',
+          schedule_id: 'sch-3',
+          tutor_id: 'tutor-2',
+          student_id: 'stu-1',
+          attendance_date: getCurrentDateStr(-1),
+          submitted_at: new Date(Date.now() - 86400000).toISOString(),
+          latitude: -6.9014,
+          longitude: 107.7987,
+          distance_meters: 29,
+          selfie_base64_or_url: 'https://placehold.co/400x300/B9F3D0/18181B.png?text=Selfie+Rizky',
+          lesson_notes: 'Memahami ide pokok paragraf dan menulis ringkasan cerita rakyat.',
+          earned_fee: 75000,
+          is_fee_paid: false,
+          status: 'hadir',
+        }
+      ]
+    };
+
+    function loadLocalDb() {
+      try {
+        const saved = localStorage.getItem(LOCAL_DB_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(DEFAULT_DB));
+      return JSON.parse(JSON.stringify(DEFAULT_DB));
+    }
+
+    // State Aplikasi
+    const state = {
+      db: loadLocalDb(),
+      currentUser: JSON.parse(localStorage.getItem('dwibasa_session') || 'null'),
+      activeTab: 'dashboard',
+      loginMode: 'admin',
+      filterMonth: new Date().toISOString().slice(0, 7),
+      filterPayStatus: 'all',
+      filterTutorId: 'all',
+      cameraStream: null,
+      capturedSelfie: null,
+      gpsCoords: null,
+      gpsDistance: null,
+      selectedScheduleId: '',
+      tempLogoData: null,
+      tempTutorAvatarData: null,
+    };
+
+    function saveLocalDb() {
+      localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(state.db));
+    }
+
+    // =========================================================================
+    // HELPER FUNCTIONS
+    // =========================================================================
+    function formatRupiah(num) {
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      }).format(Number(num) || 0);
+    }
+
+    function formatDateIndo(dateStr) {
+      if (!dateStr) return '-';
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      });
+    }
+
+    function formatTimeIndo(isoStr) {
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+      if (!lat1 || !lon1 || !lat2 || !lon2) return null;
+      const R = 6371e3;
+      const phi1 = lat1 * Math.PI / 180;
+      const phi2 = lat2 * Math.PI / 180;
+      const dPhi = (lat2 - lat1) * Math.PI / 180;
+      const dLambda = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dPhi / 2) * Math.sin(dPhi / 2) +
+                Math.cos(phi1) * Math.cos(phi2) *
+                Math.sin(dLambda / 2) * Math.sin(dLambda / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(R * c);
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bg = type === 'success'
+        ? 'bg-zinc-900 text-white'
+        : (type === 'error' ? 'bg-rose-600 text-white' : 'bg-amber-300 text-zinc-900');
+      const iconName = type === 'success' ? 'check-circle-2' : (type === 'error' ? 'alert-circle' : 'info');
+      toast.className = `${bg} px-4 py-3 rounded-2xl shadow-lg text-sm font-semibold flex items-center gap-2 fade-in`;
+      toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3200);
+    }
+
+    function openModal(htmlContent) {
+      const modal = document.getElementById('modal-container');
+      modal.innerHTML = `
+        <div class="bg-white rounded-[28px] w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 shadow-2xl fade-in relative">
+          <button onclick="window.dwibasa.closeModal()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center transition">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+          ${htmlContent}
+        </div>
+      `;
+      modal.style.display = 'flex';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('modal-container');
+      modal.style.display = 'none';
+      modal.innerHTML = '';
+    }
+
+    function stopCameraStream() {
+      if (state.cameraStream) {
+        state.cameraStream.getTracks().forEach(t => t.stop());
+        state.cameraStream = null;
+      }
+    }
+
+    function renderBrandLogo(sizeClass = 'w-11 h-11', textClass = 'text-lg') {
+      const logo = state.db.app_settings.logo_url;
+      if (logo) {
+        return `<img src="${logo}" alt="Logo" onerror="this.style.display='none'" class="${sizeClass} rounded-2xl object-cover shadow-sm bg-white border border-zinc-100 shrink-0" />`;
+      }
+      return `<div class="${sizeClass} rounded-2xl bg-brand-lavender flex items-center justify-center font-extrabold ${textClass} text-zinc-900 shadow-sm shrink-0">DB</div>`;
+    }
+
+    function readImageAsBase64(file, callback) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => callback(ev.target.result);
+      reader.readAsDataURL(file);
+    }
+
+    function handleLogoFileChange(e) {
+      const file = e.target.files?.[0];
+      readImageAsBase64(file, (dataUrl) => {
+        state.tempLogoData = dataUrl;
+        const preview = document.getElementById('settings-logo-preview');
+        const urlInput = document.getElementById('settings-logo-url');
+        if (preview) preview.innerHTML = `<img src="${dataUrl}" class="w-16 h-16 rounded-2xl object-cover border border-zinc-200 bg-white" />`;
+        if (urlInput) urlInput.value = '';
+        showToast('Logo dipilih. Klik Simpan Pengaturan untuk menerapkan.', 'info');
+      });
+    }
+
+    function handleLogoUrlInput(val) {
+      state.tempLogoData = val.trim() || null;
+      const preview = document.getElementById('settings-logo-preview');
+      if (preview) {
+        preview.innerHTML = val.trim()
+          ? `<img src="${val.trim()}" class="w-16 h-16 rounded-2xl object-cover border border-zinc-200 bg-white" />`
+          : `<div class="w-16 h-16 rounded-2xl bg-brand-lavender flex items-center justify-center font-extrabold text-xl text-zinc-900">DB</div>`;
+      }
+    }
+
+    function clearLogoSelection() {
+      state.tempLogoData = '';
+      const preview = document.getElementById('settings-logo-preview');
+      const urlInput = document.getElementById('settings-logo-url');
+      if (preview) preview.innerHTML = `<div class="w-16 h-16 rounded-2xl bg-brand-lavender flex items-center justify-center font-extrabold text-xl text-zinc-900">DB</div>`;
+      if (urlInput) urlInput.value = '';
+      showToast('Logo dihapus dari draf. Klik Simpan Pengaturan.', 'info');
+    }
+
+    function handleTutorAvatarFileChange(e) {
+      const file = e.target.files?.[0];
+      readImageAsBase64(file, (dataUrl) => {
+        state.tempTutorAvatarData = dataUrl;
+        const preview = document.getElementById('modal-tutor-avatar-preview');
+        const urlInput = document.getElementById('modal-tutor-avatar-url');
+        if (preview) preview.innerHTML = `<img src="${dataUrl}" class="w-14 h-14 rounded-2xl object-cover border border-zinc-200" />`;
+        if (urlInput) urlInput.value = '';
+      });
+    }
+
+    function handleTutorAvatarUrlInput(val) {
+      state.tempTutorAvatarData = val.trim() || null;
+      const preview = document.getElementById('modal-tutor-avatar-preview');
+      if (preview) {
+        preview.innerHTML = val.trim()
+          ? `<img src="${val.trim()}" class="w-14 h-14 rounded-2xl object-cover border border-zinc-200" />`
+          : `<div class="w-14 h-14 rounded-2xl bg-brand-lavender flex items-center justify-center font-extrabold text-base text-zinc-900">TR</div>`;
+      }
+    }
+
+    async function handleTutorSelfAvatarUpload(e) {
+      const file = e.target.files?.[0];
+      readImageAsBase64(file, async (dataUrl) => {
+        state.currentUser.avatar_url = dataUrl;
+        const idx = state.db.users_profile.findIndex(u => u.id === state.currentUser.id);
+        if (idx !== -1) state.db.users_profile[idx].avatar_url = dataUrl;
+        if (!IS_PREVIEW && supabase) {
+          await supabase.from('users_profile').update({ avatar_url: dataUrl }).eq('id', state.currentUser.id);
+        }
+        localStorage.setItem('dwibasa_session', JSON.stringify(state.currentUser));
+        saveLocalDb();
+        showToast('Foto profil Anda berhasil diperbarui!');
+        render();
+      });
+    }
+
+    // =========================================================================
+    // SUPABASE AUTO-SETUP & SYNC (SAAT IS_PREVIEW = false)
+    // =========================================================================
+    async function autoSetupDatabase() {
+      if (IS_PREVIEW || !supabase) return;
+      try {
+        const { data: cfg } = await supabase.from('app_settings').select('*').limit(1);
+        if (cfg && cfg.length > 0) state.db.app_settings = cfg[0];
+
+        const { data: profiles } = await supabase.from('users_profile').select('*');
+        if (profiles && profiles.length > 0) state.db.users_profile = profiles;
+
+        const { data: stu } = await supabase.from('students').select('*');
+        if (stu) state.db.students = stu;
+
+        const { data: sch } = await supabase.from('schedules').select('*');
+        if (sch) state.db.schedules = sch;
+
+        const { data: att } = await supabase.from('attendances').select('*').order('submitted_at', { ascending: false });
+        if (att) state.db.attendances = att;
+      } catch (e) {
+        console.warn('Supabase sync notice:', e.message);
+      }
+    }
+
+    // =========================================================================
+    // AUTHENTICATION (HYBRID)
+    // =========================================================================
+    async function handleLogin(e) {
+      e.preventDefault();
+      const form = e.target;
+      if (state.loginMode === 'admin') {
+        const email = form.email.value.trim();
+        const password = form.password.value;
+        if (IS_PREVIEW) {
+          if (email === 'admin@dwibasa.id' && password === 'admin123') {
+            state.currentUser = {
+              id: 'admin-1',
+              full_name: 'Administrator DWIBASA',
+              email,
+              role: 'admin',
+              avatar_url: 'https://placehold.co/120x120/18181B/FFFFFF.png?text=AD'
+            };
+            localStorage.setItem('dwibasa_session', JSON.stringify(state.currentUser));
+            state.activeTab = 'dashboard';
+            showToast('Selamat datang, Admin DWIBASA!');
+            render();
+          } else {
+            showToast('Email atau password Admin salah (demo: admin@dwibasa.id / admin123)', 'error');
+          }
+        } else {
+          const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+          if (error) return showToast(error.message, 'error');
+          await autoSetupDatabase();
+          state.currentUser = {
+            id: data.user.id,
+            full_name: 'Administrator DWIBASA',
+            email: data.user.email,
+            role: 'admin',
+            avatar_url: 'https://placehold.co/120x120/18181B/FFFFFF.png?text=AD'
+          };
+          localStorage.setItem('dwibasa_session', JSON.stringify(state.currentUser));
+          state.activeTab = 'dashboard';
+          render();
+        }
+      } else {
+        const username = form.username.value.trim();
+        const password = form.password.value;
+        let userFound = null;
+        if (IS_PREVIEW) {
+          userFound = state.db.users_profile.find(u => u.username === username && u.password_hash === password && u.is_active);
+        } else {
+          const { data } = await supabase
+            .from('users_profile')
+            .select('*')
+            .eq('username', username)
+            .eq('password_hash', password)
+            .eq('is_active', true)
+            .maybeSingle();
+          userFound = data;
+          if (userFound) await autoSetupDatabase();
+        }
+
+        if (userFound) {
+          state.currentUser = userFound;
+          localStorage.setItem('dwibasa_session', JSON.stringify(state.currentUser));
+          state.activeTab = userFound.role === 'tutor' ? 'tutor_home' : 'parent_home';
+          showToast(`Berhasil masuk sebagai ${userFound.full_name}`);
+          render();
+        } else {
+          showToast('Username atau password tidak ditemukan.', 'error');
+        }
+      }
+    }
+
+    async function handleLogout() {
+      stopCameraStream();
+      if (!IS_PREVIEW && supabase && state.currentUser?.role === 'admin') {
+        await supabase.auth.signOut().catch(() => {});
+      }
+      state.currentUser = null;
+      localStorage.removeItem('dwibasa_session');
+      state.capturedSelfie = null;
+      state.gpsCoords = null;
+      showToast('Anda telah keluar dari aplikasi.');
+      render();
+    }
+
+    function fillDemo(type) {
+      if (type === 'admin') {
+        state.loginMode = 'admin';
+        render();
+        setTimeout(() => {
+          const f = document.getElementById('login-form');
+          if (f) { f.email.value = 'admin@dwibasa.id'; f.password.value = 'admin123'; }
+        }, 50);
+      } else if (type === 'tutor') {
+        state.loginMode = 'member';
+        render();
+        setTimeout(() => {
+          const f = document.getElementById('login-form');
+          if (f) { f.username.value = 'tutor1'; f.password.value = '123456'; }
+        }, 50);
+      } else {
+        state.loginMode = 'member';
+        render();
+        setTimeout(() => {
+          const f = document.getElementById('login-form');
+          if (f) { f.username.value = 'ortu1'; f.password.value = '123456'; }
+        }, 50);
+      }
+    }
+
+    // =========================================================================
+    // NAVIGASI PER ROLE
+    // =========================================================================
+    function getNavItems(role) {
+      if (role === 'admin') {
+        return [
+          { id: 'dashboard', label: 'Beranda', icon: 'home' },
+          { id: 'users', label: 'Pengguna', icon: 'users' },
+          { id: 'schedules', label: 'Jadwal', icon: 'calendar' },
+          { id: 'monitor', label: 'Absensi & Honor', icon: 'wallet' },
+          { id: 'settings', label: 'Pengaturan', icon: 'settings' },
+        ];
+      }
+      if (role === 'tutor') {
+        return [
+          { id: 'tutor_home', label: 'Beranda', icon: 'home' },
+          { id: 'tutor_checkin', label: 'Absen', icon: 'camera' },
+          { id: 'tutor_history', label: 'Riwayat & Honor', icon: 'receipt' },
+          { id: 'tutor_profile', label: 'Profil', icon: 'user' },
+        ];
+      }
+      return [
+        { id: 'parent_home', label: 'Beranda', icon: 'home' },
+        { id: 'parent_history', label: 'Bukti Les', icon: 'check-square' },
+        { id: 'parent_profile', label: 'Profil Anak', icon: 'user' },
+      ];
+    }
+
+    function switchTab(tabId) {
+      if (tabId !== 'tutor_checkin') stopCameraStream();
+      state.activeTab = tabId;
+      render();
+      document.getElementById('dwibasa-app-root').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // KAMERA & GPS (UNTUK ROLE TUTOR)
+    // =========================================================================
+    async function startCamera() {
+      state.capturedSelfie = null;
+      const video = document.getElementById('camera-video');
+      const fallback = document.getElementById('camera-fallback');
+      const btnSnap = document.getElementById('btn-snap');
+      if (!video) return;
+      try {
+        stopCameraStream();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        state.cameraStream = stream;
+        video.srcObject = stream;
+        video.classList.remove('hidden');
+        if (fallback) fallback.classList.add('hidden');
+        if (btnSnap) btnSnap.classList.remove('hidden');
+      } catch (err) {
+        showToast('Kamera langsung tidak tersedia, gunakan unggah foto selfie.', 'info');
+        video.classList.add('hidden');
+        if (fallback) fallback.classList.remove('hidden');
+        if (btnSnap) btnSnap.classList.add('hidden');
+      }
+    }
+
+    function capturePhoto() {
+      const video = document.getElementById('camera-video');
+      if (!video || !state.cameraStream) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 480;
+      canvas.height = video.videoHeight || 360;
+      const ctx = canvas.getContext('2d');
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      state.capturedSelfie = canvas.toDataURL('image/jpeg', 0.72);
+      stopCameraStream();
+      render();
+    }
+
+    function handleFileSelfie(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        state.capturedSelfie = ev.target.result;
+        stopCameraStream();
+        render();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function detectGPS() {
+      const btn = document.getElementById('btn-detect-gps');
+      if (btn) btn.innerHTML = 'Mengambil lokasi...';
+      if (!navigator.geolocation) {
+        showToast('Browser tidak mendukung GPS.', 'error');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.gpsCoords = {
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+          };
+          updateDistanceForSelectedSchedule();
+          showToast('Lokasi GPS berhasil dikunci!');
+          render();
+        },
+        () => {
+          const sch = state.db.schedules.find(s => s.id === state.selectedScheduleId);
+          const stu = sch ? state.db.students.find(st => st.id === sch.student_id) : state.db.students[0];
+          state.gpsCoords = {
+            lat: stu ? Number((stu.latitude + 0.0001).toFixed(6)) : -6.9012,
+            lng: stu ? Number((stu.longitude + 0.0001).toFixed(6)) : 107.7985,
+          };
+          updateDistanceForSelectedSchedule();
+          showToast('Mode simulasi GPS aktif (izin lokasi perangkat ditolak).', 'info');
+          render();
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function updateDistanceForSelectedSchedule() {
+      if (!state.gpsCoords) { state.gpsDistance = null; return; }
+      const sch = state.db.schedules.find(s => s.id === state.selectedScheduleId);
+      const stu = sch ? state.db.students.find(st => st.id === sch.student_id) : null;
+      if (stu) {
+        state.gpsDistance = calculateDistanceMeters(state.gpsCoords.lat, state.gpsCoords.lng, stu.latitude, stu.longitude);
+      } else {
+        state.gpsDistance = 0;
+      }
+    }
+
+    async function submitAttendance(e) {
+      e.preventDefault();
+      const form = e.target;
+      const scheduleId = form.schedule_id.value;
+      const lessonNotes = form.lesson_notes.value.trim();
+
+      if (!scheduleId) return showToast('Pilih jadwal les terlebih dahulu.', 'error');
+      if (!state.capturedSelfie) return showToast('Wajib mengambil foto selfie terlebih dahulu.', 'error');
+      if (!state.gpsCoords) return showToast('Wajib mengambil lokasi GPS terlebih dahulu.', 'error');
+      if (!lessonNotes) return showToast('Isi catatan materi yang diajarkan.', 'error');
+
+      const sch = state.db.schedules.find(s => s.id === scheduleId);
+      const fee = Number(state.currentUser.fee_per_session || state.db.app_settings.default_fee_per_session || 0);
+      const dist = state.gpsDistance ?? 0;
+
+      const newAtt = {
+        id: 'att-' + Date.now(),
+        schedule_id: scheduleId,
+        tutor_id: state.currentUser.id,
+        student_id: sch.student_id,
+        attendance_date: getCurrentDateStr(0),
+        submitted_at: new Date().toISOString(),
+        latitude: state.gpsCoords.lat,
+        longitude: state.gpsCoords.lng,
+        distance_meters: dist,
+        selfie_base64_or_url: state.capturedSelfie,
+        lesson_notes: lessonNotes,
+        earned_fee: fee,
+        is_fee_paid: false,
+        status: 'hadir',
+      };
+
+      if (!IS_PREVIEW && supabase) {
+        const { error } = await supabase.from('attendances').insert([newAtt]);
+        if (error) return showToast('Gagal menyimpan ke Supabase: ' + error.message, 'error');
+      }
+
+      state.db.attendances.unshift(newAtt);
+      saveLocalDb();
+      state.capturedSelfie = null;
+      state.gpsCoords = null;
+      state.gpsDistance = null;
+      state.selectedScheduleId = '';
+      showToast(`Absensi berhasil! Honor ${formatRupiah(fee)} tercatat.`);
+      switchTab('tutor_history');
+    }
+
+    // =========================================================================
+    // CRUD ADMIN ACTIONS
+    // =========================================================================
+    function toggleFeePaid(attId) {
+      const att = state.db.attendances.find(a => a.id === attId);
+      if (!att) return;
+      att.is_fee_paid = !att.is_fee_paid;
+      if (!IS_PREVIEW && supabase) {
+        supabase.from('attendances').update({ is_fee_paid: att.is_fee_paid }).eq('id', attId);
+      }
+      saveLocalDb();
+      showToast(att.is_fee_paid ? 'Status honor ditandai SUDAH DIBAYAR' : 'Status honor dikembalikan ke BELUM DIBAYAR');
+      render();
+    }
+
+    function openAddUserModal(roleType) {
+      const isTutor = roleType === 'tutor';
+      state.tempTutorAvatarData = null;
+      openModal(`
+        <h3 class="text-xl font-extrabold mb-1">Tambah ${isTutor ? 'Tutor' : 'Orang Tua'}</h3>
+        <p class="text-xs text-zinc-500 mb-5">Lengkapi data akun untuk login aplikasi.</p>
+        <form onsubmit="window.dwibasa.saveUser(event, '${roleType}')" class="space-y-3">
+          ${isTutor ? `
+          <div class="flex items-center gap-3 p-3 rounded-2xl bg-zinc-50 border border-zinc-100">
+            <div id="modal-tutor-avatar-preview" class="shrink-0">
+              <div class="w-14 h-14 rounded-2xl bg-brand-lavender flex items-center justify-center font-extrabold text-base text-zinc-900">TR</div>
+            </div>
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <label class="inline-block px-3 py-1.5 rounded-full bg-zinc-900 text-white text-[11px] font-bold cursor-pointer">
+                Upload Foto
+                <input type="file" accept="image/*" onchange="window.dwibasa.handleTutorAvatarFileChange(event)" class="hidden" />
+              </label>
+              <input id="modal-tutor-avatar-url" type="url" oninput="window.dwibasa.handleTutorAvatarUrlInput(this.value)" placeholder="Atau tempel URL foto tutor..." class="w-full px-3 py-1.5 rounded-xl border border-zinc-200 text-xs bg-white" />
+            </div>
+          </div>` : ''}
+          <div>
+            <label class="text-xs font-bold text-zinc-700">Nama Lengkap</label>
+            <input required name="full_name" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 focus:outline-none focus:border-zinc-900 text-sm" placeholder="Contoh: ${isTutor ? 'Dina Aulia, S.Pd' : 'Bunda Maya'}" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Username Login</label>
+              <input required name="username" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 focus:outline-none focus:border-zinc-900 text-sm" placeholder="tanpa spasi" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Password</label>
+              <input required name="password_hash" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 focus:outline-none focus:border-zinc-900 text-sm" value="123456" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-bold text-zinc-700">No. WhatsApp</label>
+              <input name="phone" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 focus:outline-none focus:border-zinc-900 text-sm" placeholder="0812..." />
+            </div>
+            ${isTutor ? `
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Honor / Sesi (Rp)</label>
+              <input required type="number" name="fee_per_session" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 focus:outline-none focus:border-zinc-900 text-sm" value="${state.db.app_settings.default_fee_per_session}" />
+            </div>` : ''}
+          </div>
+          <button type="submit" class="w-full mt-4 bg-zinc-900 text-white py-3 rounded-full font-bold text-sm hover:bg-zinc-800 transition">Simpan Akun</button>
+        </form>
+      `);
+    }
+
+    function openEditTutorModal(tutorId) {
+      const t = state.db.users_profile.find(u => u.id === tutorId);
+      if (!t) return;
+      state.tempTutorAvatarData = t.avatar_url || null;
+      const urlVal = (t.avatar_url && !t.avatar_url.startsWith('data:')) ? t.avatar_url : '';
+      openModal(`
+        <h3 class="text-xl font-extrabold mb-1">Edit Data Tutor</h3>
+        <p class="text-xs text-zinc-500 mb-5">Perbarui foto, nama, atau tarif honor tutor.</p>
+        <form onsubmit="window.dwibasa.updateTutor(event, '${t.id}')" class="space-y-3">
+          <div class="flex items-center gap-3 p-3 rounded-2xl bg-zinc-50 border border-zinc-100">
+            <div id="modal-tutor-avatar-preview" class="shrink-0">
+              <img src="${t.avatar_url}" class="w-14 h-14 rounded-2xl object-cover border border-zinc-200" />
+            </div>
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <label class="inline-block px-3 py-1.5 rounded-full bg-zinc-900 text-white text-[11px] font-bold cursor-pointer">
+                Ganti Foto
+                <input type="file" accept="image/*" onchange="window.dwibasa.handleTutorAvatarFileChange(event)" class="hidden" />
+              </label>
+              <input id="modal-tutor-avatar-url" type="url" value="${urlVal}" oninput="window.dwibasa.handleTutorAvatarUrlInput(this.value)" placeholder="Atau tempel URL foto tutor..." class="w-full px-3 py-1.5 rounded-xl border border-zinc-200 text-xs bg-white" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-zinc-700">Nama Lengkap</label>
+            <input required name="full_name" value="${escapeHtml(t.full_name)}" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-bold text-zinc-700">No. WhatsApp</label>
+              <input name="phone" value="${escapeHtml(t.phone || '')}" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Honor / Sesi (Rp)</label>
+              <input required type="number" name="fee_per_session" value="${t.fee_per_session}" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 text-sm" />
+            </div>
+          </div>
+          <button type="submit" class="w-full mt-4 bg-zinc-900 text-white py-3 rounded-full font-bold text-sm hover:bg-zinc-800 transition">Simpan Perubahan</button>
+        </form>
+      `);
+    }
+
+    function updateTutor(e, tutorId) {
+      e.preventDefault();
+      const f = e.target;
+      const t = state.db.users_profile.find(u => u.id === tutorId);
+      if (!t) return;
+      t.full_name = f.full_name.value.trim();
+      t.phone = f.phone.value.trim();
+      t.fee_per_session = Number(f.fee_per_session.value || 0);
+      if (state.tempTutorAvatarData) t.avatar_url = state.tempTutorAvatarData;
+      if (!IS_PREVIEW && supabase) {
+        supabase.from('users_profile').update({
+          full_name: t.full_name,
+          phone: t.phone,
+          fee_per_session: t.fee_per_session,
+          avatar_url: t.avatar_url
+        }).eq('id', tutorId);
+      }
+      saveLocalDb();
+      state.tempTutorAvatarData = null;
+      closeModal();
+      showToast(`Data ${t.full_name} berhasil diperbarui!`);
+      render();
+    }
+
+    function saveUser(e, roleType) {
+      e.preventDefault();
+      const f = e.target;
+      const initials = f.full_name.value.trim().split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      const avatarUrl = (roleType === 'tutor' && state.tempTutorAvatarData)
+        ? state.tempTutorAvatarData
+        : `https://placehold.co/120x120/${roleType === 'tutor' ? 'C7B8FA' : 'F4B8E4'}/18181B.png?text=${initials}`;
+      const newUser = {
+        id: (roleType === 'tutor' ? 'tutor-' : 'ortu-') + Date.now(),
+        full_name: f.full_name.value.trim(),
+        username: f.username.value.trim(),
+        password_hash: f.password_hash.value.trim(),
+        phone: f.phone.value.trim(),
+        role: roleType,
+        fee_per_session: roleType === 'tutor' ? Number(f.fee_per_session.value || 0) : 0,
+        avatar_url: avatarUrl,
+        is_active: true
+      };
+      if (!IS_PREVIEW && supabase) {
+        supabase.from('users_profile').insert([newUser]);
+      }
+      state.db.users_profile.push(newUser);
+      saveLocalDb();
+      state.tempTutorAvatarData = null;
+      closeModal();
+      showToast(`Akun ${newUser.full_name} berhasil ditambahkan!`);
+      render();
+    }
+
+    function openAddStudentModal() {
+      const parents = state.db.users_profile.filter(u => u.role === 'orang_tua');
+      openModal(`
+        <h3 class="text-xl font-extrabold mb-1">Tambah Data Siswa</h3>
+        <p class="text-xs text-zinc-500 mb-5">Hubungkan siswa dengan akun orang tua & koordinat rumah.</p>
+        <form onsubmit="window.dwibasa.saveStudent(event)" class="space-y-3">
+          <div>
+            <label class="text-xs font-bold text-zinc-700">Nama Siswa</label>
+            <input required name="student_name" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 text-sm" placeholder="Contoh: Bintang Pratama" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Orang Tua</label>
+              <select required name="parent_id" class="w-full mt-1 px-3 py-2.5 rounded-2xl border border-zinc-200 text-sm bg-white">
+                ${parents.map(p => `<option value="${p.id}">${escapeHtml(p.full_name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Kelas / Jenjang</label>
+              <input required name="grade_level" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 text-sm" placeholder="SD Kelas 4" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-zinc-700">Alamat Rumah</label>
+            <input required name="address" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 text-sm" placeholder="Jl. Contoh No. 10" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Latitude Rumah</label>
+              <input type="number" step="any" name="latitude" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 text-sm" value="-6.9012" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Longitude Rumah</label>
+              <input type="number" step="any" name="longitude" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 text-sm" value="107.7985" />
+            </div>
+          </div>
+          <button type="submit" class="w-full mt-4 bg-zinc-900 text-white py-3 rounded-full font-bold text-sm">Simpan Data Siswa</button>
+        </form>
+      `);
+    }
+
+    function saveStudent(e) {
+      e.preventDefault();
+      const f = e.target;
+      const stu = {
+        id: 'stu-' + Date.now(),
+        student_name: f.student_name.value.trim(),
+        parent_id: f.parent_id.value,
+        grade_level: f.grade_level.value.trim(),
+        address: f.address.value.trim(),
+        latitude: Number(f.latitude.value || 0),
+        longitude: Number(f.longitude.value || 0),
+      };
+      if (!IS_PREVIEW && supabase) {
+        supabase.from('students').insert([stu]);
+      }
+      state.db.students.push(stu);
+      saveLocalDb();
+      closeModal();
+      showToast(`Siswa ${stu.student_name} berhasil ditambahkan!`);
+      render();
+    }
+
+    function openAddScheduleModal() {
+      const tutors = state.db.users_profile.filter(u => u.role === 'tutor');
+      const students = state.db.students;
+      openModal(`
+        <h3 class="text-xl font-extrabold mb-1">Buat Jadwal Les</h3>
+        <p class="text-xs text-zinc-500 mb-5">Atur penugasan tutor ke siswa home tutoring.</p>
+        <form onsubmit="window.dwibasa.saveSchedule(event)" class="space-y-3">
+          <div>
+            <label class="text-xs font-bold text-zinc-700">Pilih Tutor</label>
+            <select required name="tutor_id" class="w-full mt-1 px-3 py-2.5 rounded-2xl border border-zinc-200 text-sm bg-white">
+              ${tutors.map(t => `<option value="${t.id}">${escapeHtml(t.full_name)} (${formatRupiah(t.fee_per_session)})</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-zinc-700">Pilih Siswa</label>
+            <select required name="student_id" class="w-full mt-1 px-3 py-2.5 rounded-2xl border border-zinc-200 text-sm bg-white">
+              ${students.map(s => `<option value="${s.id}">${escapeHtml(s.student_name)} (${escapeHtml(s.grade_level)})</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-zinc-700">Mata Pelajaran</label>
+            <input required name="subject" class="w-full mt-1 px-4 py-2.5 rounded-2xl border border-zinc-200 text-sm" placeholder="Contoh: Bahasa Inggris Dasar" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Hari</label>
+              <select name="day_of_week" class="w-full mt-1 px-2 py-2.5 rounded-2xl border border-zinc-200 text-sm bg-white">
+                ${['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'].map(d => `<option>${d}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Mulai</label>
+              <input required type="time" name="start_time" value="15:30" class="w-full mt-1 px-2 py-2.5 rounded-2xl border border-zinc-200 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Selesai</label>
+              <input required type="time" name="end_time" value="17:00" class="w-full mt-1 px-2 py-2.5 rounded-2xl border border-zinc-200 text-sm" />
+            </div>
+          </div>
+          <button type="submit" class="w-full mt-4 bg-zinc-900 text-white py-3 rounded-full font-bold text-sm">Simpan Jadwal</button>
+        </form>
+      `);
+    }
+
+    function saveSchedule(e) {
+      e.preventDefault();
+      const f = e.target;
+      const sch = {
+        id: 'sch-' + Date.now(),
+        tutor_id: f.tutor_id.value,
+        student_id: f.student_id.value,
+        subject: f.subject.value.trim(),
+        day_of_week: f.day_of_week.value,
+        start_time: f.start_time.value,
+        end_time: f.end_time.value,
+        status: 'aktif',
+      };
+      if (!IS_PREVIEW && supabase) {
+        supabase.from('schedules').insert([sch]);
+      }
+      state.db.schedules.push(sch);
+      saveLocalDb();
+      closeModal();
+      showToast('Jadwal les berhasil dibuat!');
+      render();
+    }
+
+    function saveSettings(e) {
+      e.preventDefault();
+      const f = e.target;
+      state.db.app_settings.institution_name = f.institution_name.value.trim();
+      state.db.app_settings.max_radius_meters = Number(f.max_radius_meters.value || 500);
+      state.db.app_settings.default_fee_per_session = Number(f.default_fee_per_session.value || 75000);
+      if (state.tempLogoData !== null) {
+        state.db.app_settings.logo_url = state.tempLogoData;
+        state.tempLogoData = null;
+      }
+      if (!IS_PREVIEW && supabase) {
+        supabase.from('app_settings').update(state.db.app_settings).eq('id', state.db.app_settings.id);
+      }
+      saveLocalDb();
+      showToast('Pengaturan & Logo DWIBASA berhasil disimpan!');
+      render();
+    }
+
+    function previewSelfieModal(imgUrl, title, subtitle) {
+      openModal(`
+        <h3 class="text-lg font-extrabold mb-1">${escapeHtml(title)}</h3>
+        <p class="text-xs text-zinc-500 mb-3">${escapeHtml(subtitle)}</p>
+        <img src="${imgUrl}" onerror="this.src='https://placehold.co/400x300/E9E2FE/18181B.png?text=Foto+Selfie'" class="w-full rounded-2xl object-cover max-h-[60vh] border border-zinc-100" />
+      `);
+    }
+
+    // =========================================================================
+    // CETAK / REKAP PDF (A4 LANDSCAPE)
+    // =========================================================================
+    function printRekapPDF() {
+      const list = state.db.attendances.filter(a => {
+        const matchMonth = !state.filterMonth || a.attendance_date.startsWith(state.filterMonth);
+        const matchPay = state.filterPayStatus === 'all' ||
+          (state.filterPayStatus === 'paid' && a.is_fee_paid) ||
+          (state.filterPayStatus === 'unpaid' && !a.is_fee_paid);
+        const matchTutor = state.filterTutorId === 'all' || a.tutor_id === state.filterTutorId;
+        return matchMonth && matchPay && matchTutor;
+      });
+
+      const tutorObj = state.filterTutorId !== 'all'
+        ? state.db.users_profile.find(u => u.id === state.filterTutorId)
+        : null;
+      const tutorLabel = tutorObj ? tutorObj.full_name : 'Semua Tutor';
+      const periodLabel = state.filterMonth
+        ? new Date(state.filterMonth + '-01').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+        : 'Semua Periode';
+      const statusLabel = state.filterPayStatus === 'paid'
+        ? 'Sudah Dibayar'
+        : (state.filterPayStatus === 'unpaid' ? 'Belum Dibayar' : 'Semua Status');
+
+      const totalFee = list.reduce((s, a) => s + Number(a.earned_fee || 0), 0);
+      const totalPaid = list.filter(a => a.is_fee_paid).reduce((s, a) => s + Number(a.earned_fee || 0), 0);
+      const totalUnpaid = totalFee - totalPaid;
+
+      const instName = state.db.app_settings.institution_name || 'DWIBASA Home Tutor';
+      const logoHtml = state.db.app_settings.logo_url
+        ? '<img src="' + state.db.app_settings.logo_url + '" style="width:48px;height:48px;border-radius:10px;object-fit:cover;" />'
+        : '<div style="width:48px;height:48px;border-radius:10px;background:#C7B8FA;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#18181B;">DB</div>';
+
+      let rowsHtml = '';
+      if (list.length === 0) {
+        rowsHtml = '<tr><td colspan="7" style="text-align:center;padding:20px;color:#71717a;">Tidak ada data absensi untuk filter yang dipilih.</td></tr>';
+      } else {
+        rowsHtml = list.map((a, idx) => {
+          const tutor = state.db.users_profile.find(u => u.id === a.tutor_id);
+          const stu = state.db.students.find(s => s.id === a.student_id);
+          const badgeStyle = a.is_fee_paid
+            ? 'background:#d1fae5;color:#065f46;'
+            : 'background:#fef3c7;color:#92400e;';
+          const badgeText = a.is_fee_paid ? 'Dibayar' : 'Belum';
+          return '<tr>' +
+            '<td style="text-align:center;">' + (idx + 1) + '</td>' +
+            '<td>' + escapeHtml(formatDateIndo(a.attendance_date)) + '<br><span style="font-size:10px;color:#64748b;">' + escapeHtml(formatTimeIndo(a.submitted_at)) + '</span></td>' +
+            '<td><strong>' + escapeHtml(tutor ? tutor.full_name : '-') + '</strong></td>' +
+            '<td>' + escapeHtml(stu ? stu.student_name : '-') + '<br><span style="font-size:10px;color:#64748b;">' + escapeHtml(stu ? stu.grade_level : '') + '</span></td>' +
+            '<td>' + escapeHtml(a.lesson_notes || '-') + '</td>' +
+            '<td style="text-align:right;font-weight:700;">' + escapeHtml(formatRupiah(a.earned_fee)) + '</td>' +
+            '<td style="text-align:center;"><span style="display:inline-block;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;' + badgeStyle + '">' + badgeText + '</span></td>' +
+          '</tr>';
+        }).join('');
+      }
+
+      const printedDate = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+      const htmlDoc = [
+        '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8">',
+        '<title>Rekap Absensi &amp; Honor Tutor - ' + escapeHtml(instName) + '</title>',
+        '<style>',
+        '@page { size: A4 landscape; margin: 14mm; }',
+        'body { font-family: "Segoe UI", Arial, sans-serif; color: #18181B; margin: 0; padding: 24px; background: #fff; }',
+        '.header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #18181B; padding-bottom: 14px; margin-bottom: 18px; }',
+        '.brand { display: flex; align-items: center; gap: 12px; }',
+        '.brand h1 { margin: 0; font-size: 20px; }',
+        '.brand p { margin: 2px 0 0; font-size: 12px; color: #52525b; }',
+        '.meta { text-align: right; font-size: 12px; color: #3f3f46; line-height: 1.5; }',
+        '.summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }',
+        '.sum-card { border: 1px solid #e4e4e7; border-radius: 10px; padding: 10px 14px; background: #fafafa; }',
+        '.sum-label { font-size: 11px; color: #71717a; text-transform: uppercase; font-weight: 700; }',
+        '.sum-val { font-size: 16px; font-weight: 800; margin-top: 4px; }',
+        'table { width: 100%; border-collapse: collapse; font-size: 12px; }',
+        'th, td { border: 1px solid #e4e4e7; padding: 8px 10px; vertical-align: top; text-align: left; }',
+        'th { background: #18181B; color: #fff; font-weight: 700; font-size: 11px; text-transform: uppercase; }',
+        'tr:nth-child(even) td { background: #fafafa; }',
+        '.footer-sign { margin-top: 28px; display: flex; justify-content: flex-end; }',
+        '.sign-box { text-align: center; width: 220px; font-size: 12px; }',
+        '.sign-space { height: 60px; }',
+        '.print-btn { position: fixed; top: 16px; right: 16px; background: #18181B; color: #fff; border: none; padding: 10px 18px; border-radius: 99px; font-weight: 700; cursor: pointer; }',
+        '@media print { .print-btn { display: none; } body { padding: 0; } }',
+        '</style></head><body>',
+        '<button class="print-btn" onclick="window.print()">Cetak / Simpan PDF</button>',
+        '<div class="header">',
+        '<div class="brand">' + logoHtml + '<div><h1>' + escapeHtml(instName) + '</h1><p>Laporan Rekapitulasi Absensi &amp; Honor Home Tutor</p></div></div>',
+        '<div class="meta">',
+        '<div><strong>Tutor:</strong> ' + escapeHtml(tutorLabel) + '</div>',
+        '<div><strong>Periode:</strong> ' + escapeHtml(periodLabel) + '</div>',
+        '<div><strong>Status Bayar:</strong> ' + escapeHtml(statusLabel) + '</div>',
+        '<div><strong>Dicetak:</strong> ' + escapeHtml(printedDate) + '</div>',
+        '</div></div>',
+        '<div class="summary">',
+        '<div class="sum-card"><div class="sum-label">Total Sesi</div><div class="sum-val">' + list.length + ' Sesi</div></div>',
+        '<div class="sum-card"><div class="sum-label">Total Honor</div><div class="sum-val">' + escapeHtml(formatRupiah(totalFee)) + '</div></div>',
+        '<div class="sum-card"><div class="sum-label">Sudah Dibayar</div><div class="sum-val" style="color:#065f46;">' + escapeHtml(formatRupiah(totalPaid)) + '</div></div>',
+        '<div class="sum-card"><div class="sum-label">Belum Dibayar</div><div class="sum-val" style="color:#92400e;">' + escapeHtml(formatRupiah(totalUnpaid)) + '</div></div>',
+        '</div>',
+        '<table><thead><tr>',
+        '<th style="width:36px;text-align:center;">No</th>',
+        '<th style="width:110px;">Tanggal</th>',
+        '<th style="width:160px;">Tutor</th>',
+        '<th style="width:140px;">Siswa</th>',
+        '<th>Catatan Materi</th>',
+        '<th style="width:110px;text-align:right;">Honor</th>',
+        '<th style="width:85px;text-align:center;">Status</th>',
+        '</tr></thead><tbody>' + rowsHtml + '</tbody></table>',
+        '<div class="footer-sign"><div class="sign-box">',
+        '<div>Mengetahui,</div>',
+        '<div>Admin ' + escapeHtml(instName) + '</div>',
+        '<div class="sign-space"></div>',
+        '<div><strong>( ______________________ )</strong></div>',
+        '</div></div></body></html>'
+      ].join('');
+
+      const win = window.open('', '_blank', 'width=960,height=720');
+      if (!win) {
+        showToast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF.', 'error');
+        return;
+      }
+      win.document.open();
+      win.document.write(htmlDoc);
+      win.document.close();
+      win.focus();
+      setTimeout(() => { win.print(); }, 400);
+    }
+
+    // =========================================================================
+    // RENDER LAYAR LOGIN
+    // =========================================================================
+    function renderLogin() {
+      return `
+        <div class="min-h-screen bg-pastel-hero flex items-center justify-center p-4 sm:p-6">
+          <div class="w-full max-w-md bg-white/95 backdrop-blur-md rounded-[32px] p-6 sm:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.06)] border border-white fade-in">
+            <div class="flex items-center justify-between mb-6">
+              <div class="flex items-center gap-2.5">
+                ${renderBrandLogo('w-11 h-11', 'text-lg')}
+                <div>
+                  <div class="font-extrabold text-base leading-tight">${escapeHtml(state.db.app_settings.institution_name)}</div>
+                  <div class="text-[11px] font-semibold text-zinc-500">Home Tutor Attendance</div>
+                </div>
+              </div>
+              <span class="px-3 py-1 rounded-full text-[11px] font-bold ${IS_PREVIEW ? 'bg-amber-200 text-zinc-900' : 'bg-emerald-200 text-zinc-900'}">
+                ${IS_PREVIEW ? 'Mode Preview' : 'Live Cloud'}
+              </span>
+            </div>
+
+            <h1 class="text-3xl font-extrabold leading-tight tracking-tight mb-2">
+              Selamat datang di <span class="hl-amber">DWIBASA</span>
+            </h1>
+            <p class="text-sm text-zinc-500 mb-6">Absensi 1 kali per sesi dengan foto selfie, lokasi GPS, dan rekap honor tutor otomatis.</p>
+
+            <div class="grid grid-cols-2 p-1 bg-zinc-100 rounded-full mb-5">
+              <button type="button" onclick="window.dwibasa.setLoginMode('admin')" class="py-2 rounded-full text-xs font-bold transition ${state.loginMode === 'admin' ? 'bg-zinc-900 text-white shadow-sm' : 'text-zinc-600'}">
+                Admin
+              </button>
+              <button type="button" onclick="window.dwibasa.setLoginMode('member')" class="py-2 rounded-full text-xs font-bold transition ${state.loginMode === 'member' ? 'bg-zinc-900 text-white shadow-sm' : 'text-zinc-600'}">
+                Tutor / Orang Tua
+              </button>
+            </div>
+
+            <form id="login-form" onsubmit="window.dwibasa.handleLogin(event)" class="space-y-3.5">
+              ${state.loginMode === 'admin' ? `
+                <div>
+                  <label class="text-xs font-bold text-zinc-700">Email Admin</label>
+                  <input required type="email" name="email" placeholder="admin@dwibasa.id" class="w-full mt-1 px-4 py-3 rounded-2xl border border-zinc-200 focus:outline-none focus:border-zinc-900 text-sm bg-zinc-50/50" />
+                </div>
+              ` : `
+                <div>
+                  <label class="text-xs font-bold text-zinc-700">Username / ID</label>
+                  <input required type="text" name="username" placeholder="Contoh: tutor1 atau ortu1" class="w-full mt-1 px-4 py-3 rounded-2xl border border-zinc-200 focus:outline-none focus:border-zinc-900 text-sm bg-zinc-50/50" />
+                </div>
+              `}
+              <div>
+                <label class="text-xs font-bold text-zinc-700">Password</label>
+                <input required type="password" name="password" placeholder="Masukkan password" class="w-full mt-1 px-4 py-3 rounded-2xl border border-zinc-200 focus:outline-none focus:border-zinc-900 text-sm bg-zinc-50/50" />
+              </div>
+
+              <button type="submit" class="w-full mt-2 bg-zinc-900 hover:bg-zinc-800 text-white py-3.5 px-5 rounded-full font-bold text-sm flex items-center justify-between transition active:scale-[0.98]">
+                <span>Masuk Sekarang</span>
+                <span class="w-8 h-8 rounded-full bg-white text-zinc-900 flex items-center justify-center">
+                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </span>
+              </button>
+            </form>
+
+            ${IS_PREVIEW ? `
+              <div class="mt-6 pt-5 border-t border-zinc-100">
+                <div class="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-2.5 text-center">Akun Demo Cepat</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" onclick="window.dwibasa.fillDemo('admin')" class="py-2 rounded-2xl bg-violet-100 hover:bg-violet-200 text-zinc-900 text-xs font-bold transition">Admin</button>
+                  <button type="button" onclick="window.dwibasa.fillDemo('tutor')" class="py-2 rounded-2xl bg-amber-100 hover:bg-amber-200 text-zinc-900 text-xs font-bold transition">Tutor</button>
+                  <button type="button" onclick="window.dwibasa.fillDemo('ortu')" class="py-2 rounded-2xl bg-pink-100 hover:bg-pink-200 text-zinc-900 text-xs font-bold transition">Orang Tua</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RENDER KONTEN ADMIN
+    // =========================================================================
+    function renderAdminDashboard() {
+      const tutors = state.db.users_profile.filter(u => u.role === 'tutor');
+      const students = state.db.students;
+      const monthAtt = state.db.attendances.filter(a => a.attendance_date.startsWith(state.filterMonth));
+      const unpaidFee = monthAtt.filter(a => !a.is_fee_paid).reduce((s, a) => s + Number(a.earned_fee || 0), 0);
+      const barData = [
+        { label: 'Sen', val: 40 }, { label: 'Sel', val: 65 }, { label: 'Rab', val: 50 },
+        { label: 'Kam', val: 90, active: true }, { label: 'Jum', val: 70 }, { label: 'Sab', val: 35 }, { label: 'Min', val: 20 }
+      ];
+
+      return `
+        <div class="fade-in space-y-6">
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              Siap kelola <span class="hl-lavender">DWIBASA</span> hari ini?
+            </h1>
+            <p class="text-sm text-zinc-500 mt-1">Ringkasan absensi home tutor dan rekap honor bulan berjalan.</p>
+          </div>
+
+          <div class="bg-brand-pink rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="inline-block px-3 py-1 rounded-full bg-white/70 text-[11px] font-bold uppercase tracking-wider mb-2">Honor Belum Dibayar</span>
+              <div class="text-3xl sm:text-4xl font-extrabold text-zinc-900">${formatRupiah(unpaidFee)}</div>
+              <p class="text-xs sm:text-sm text-zinc-800/80 mt-1">Dari ${monthAtt.filter(a => !a.is_fee_paid).length} sesi absensi pada bulan ini.</p>
+            </div>
+            <button onclick="window.dwibasa.switchTab('monitor')" class="bg-zinc-900 text-white py-3 px-5 rounded-full text-sm font-bold flex items-center gap-3 self-start sm:self-center active:scale-95 transition">
+              <span>Proses Honor</span>
+              <span class="w-7 h-7 rounded-full bg-white text-zinc-900 flex items-center justify-center"><i data-lucide="arrow-right" class="w-4 h-4"></i></span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+            <div class="bg-brand-lavender rounded-3xl p-5 relative">
+              <div class="w-10 h-10 rounded-2xl bg-white/70 flex items-center justify-center mb-4">
+                <i data-lucide="users" class="w-5 h-5 text-zinc-900"></i>
+              </div>
+              <button onclick="window.dwibasa.switchTab('users')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></button>
+              <div class="text-3xl font-extrabold">${tutors.length}</div>
+              <div class="text-xs font-bold text-zinc-800/80 mt-1">Total Tutor Aktif</div>
+            </div>
+
+            <div class="bg-brand-amber rounded-3xl p-5 relative">
+              <div class="w-10 h-10 rounded-2xl bg-white/70 flex items-center justify-center mb-4">
+                <i data-lucide="graduation-cap" class="w-5 h-5 text-zinc-900"></i>
+              </div>
+              <button onclick="window.dwibasa.switchTab('users')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></button>
+              <div class="text-3xl font-extrabold">${students.length}</div>
+              <div class="text-xs font-bold text-zinc-800/80 mt-1">Siswa Terdaftar</div>
+            </div>
+
+            <div class="bg-brand-mint rounded-3xl p-5 relative col-span-2 lg:col-span-1">
+              <div class="w-10 h-10 rounded-2xl bg-white/70 flex items-center justify-center mb-4">
+                <i data-lucide="check-circle-2" class="w-5 h-5 text-zinc-900"></i>
+              </div>
+              <button onclick="window.dwibasa.switchTab('monitor')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></button>
+              <div class="text-3xl font-extrabold">${monthAtt.length}</div>
+              <div class="text-xs font-bold text-zinc-800/80 mt-1">Sesi Bulan Ini</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-3xl p-5 border border-zinc-100 shadow-sm">
+              <div class="flex items-center justify-between mb-6">
+                <div>
+                  <h2 class="font-extrabold text-base">Aktivitas Sesi Mingguan</h2>
+                  <p class="text-xs text-zinc-400">Distribusi pertemuan home tutor</p>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-zinc-100 text-xs font-bold">Minggu Ini</span>
+              </div>
+              <div class="flex items-end justify-between gap-2 h-40 pt-4">
+                ${barData.map(b => `
+                  <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                    ${b.active ? `<span class="px-2 py-0.5 rounded-full bg-zinc-900 text-white text-[10px] font-bold">Peak</span>` : ''}
+                    <div class="w-full rounded-2xl transition-all ${b.active ? 'bg-brand-pink border-2 border-zinc-900' : 'bg-violet-100'}" style="height:${b.val}%"></div>
+                    <span class="text-[11px] font-bold ${b.active ? 'text-zinc-900' : 'text-zinc-400'}">${b.label}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-3xl p-5 border border-zinc-100 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="font-extrabold text-base">Absensi Terbaru</h2>
+                <button onclick="window.dwibasa.switchTab('monitor')" class="text-xs font-bold text-zinc-500 hover:text-zinc-900">Lihat Semua</button>
+              </div>
+              <div class="space-y-3">
+                ${state.db.attendances.slice(0, 3).map(a => {
+                  const tutor = state.db.users_profile.find(u => u.id === a.tutor_id);
+                  const stu = state.db.students.find(s => s.id === a.student_id);
+                  return `
+                    <div class="flex items-center gap-3 p-3 rounded-2xl bg-zinc-50">
+                      <img src="${a.selfie_base64_or_url}" onclick="window.dwibasa.previewSelfieModal('${a.selfie_base64_or_url}', '${escapeHtml(tutor ? tutor.full_name : 'Tutor')}', '${escapeHtml(formatDateIndo(a.attendance_date))}')" class="w-12 h-12 rounded-xl object-cover cursor-pointer shrink-0" />
+                      <div class="min-w-0 flex-1">
+                        <div class="font-bold text-sm truncate">${escapeHtml(tutor ? tutor.full_name : '-')}</div>
+                        <div class="text-xs text-zinc-500 truncate">Siswa: ${escapeHtml(stu ? stu.student_name : '-')} • ${formatDateIndo(a.attendance_date)}</div>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${a.is_fee_paid ? 'bg-emerald-200 text-zinc-900' : 'bg-amber-200 text-zinc-900'}">
+                        ${a.is_fee_paid ? 'Dibayar' : 'Pending'}
+                      </span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminUsers() {
+      const tutors = state.db.users_profile.filter(u => u.role === 'tutor');
+      const parents = state.db.users_profile.filter(u => u.role === 'orang_tua');
+      return `
+        <div class="fade-in space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold">Kelola <span class="hl-amber">Pengguna &amp; Siswa</span></h1>
+              <p class="text-sm text-zinc-500">Manajemen akun tutor, tarif honor, orang tua, dan siswa.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="window.dwibasa.openAddUserModal('tutor')" class="px-4 py-2.5 rounded-full bg-zinc-900 text-white text-xs font-bold">+ Tutor</button>
+              <button onclick="window.dwibasa.openAddUserModal('orang_tua')" class="px-4 py-2.5 rounded-full bg-brand-pink text-zinc-900 text-xs font-bold">+ Orang Tua</button>
+              <button onclick="window.dwibasa.openAddStudentModal()" class="px-4 py-2.5 rounded-full bg-brand-mint text-zinc-900 text-xs font-bold">+ Siswa</button>
+            </div>
+          </div>
+
+          <div>
+            <h2 class="text-base font-extrabold mb-3">Daftar Tutor (${tutors.length})</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${tutors.map(t => `
+                <div class="bg-white rounded-3xl p-4 border border-zinc-100 flex items-center gap-3.5 shadow-sm">
+                  <img src="${t.avatar_url}" onerror="this.src='https://placehold.co/120x120/C7B8FA/18181B.png?text=TR'" class="w-14 h-14 rounded-2xl object-cover shrink-0 border border-zinc-100" />
+                  <div class="flex-1 min-w-0">
+                    <div class="font-extrabold text-sm truncate">${escapeHtml(t.full_name)}</div>
+                    <div class="text-xs text-zinc-500">User: <span class="font-bold text-zinc-700">${escapeHtml(t.username)}</span> • ${escapeHtml(t.phone || '-')}</div>
+                    <div class="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-violet-100 text-zinc-900 text-[11px] font-bold">
+                      Honor: ${formatRupiah(t.fee_per_session)} / sesi
+                    </div>
+                  </div>
+                  <button onclick="window.dwibasa.openEditTutorModal('${t.id}')" class="w-9 h-9 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-700 shrink-0" title="Edit Tutor &amp; Foto">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div>
+            <h2 class="text-base font-extrabold mb-3">Daftar Siswa (${state.db.students.length})</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${state.db.students.map(s => {
+                const parent = parents.find(p => p.id === s.parent_id);
+                return `
+                  <div class="bg-white rounded-3xl p-4 border border-zinc-100 shadow-sm">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="font-extrabold text-sm">${escapeHtml(s.student_name)}</div>
+                        <div class="text-xs text-zinc-500">${escapeHtml(s.grade_level)} • Ortu: ${escapeHtml(parent ? parent.full_name : '-')}</div>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-[10px] font-bold">Aktif</span>
+                    </div>
+                    <div class="mt-2.5 text-xs text-zinc-600 flex items-center gap-1.5">
+                      <i data-lucide="map-pin" class="w-3.5 h-3.5 text-zinc-400 shrink-0"></i>
+                      <span class="truncate">${escapeHtml(s.address)}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminSchedules() {
+      return `
+        <div class="fade-in space-y-5">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold">Jadwal <span class="hl-mint">Home Tutor</span></h1>
+              <p class="text-sm text-zinc-500">Daftar penugasan mengajar tutor ke rumah siswa.</p>
+            </div>
+            <button onclick="window.dwibasa.openAddScheduleModal()" class="px-4 py-2.5 rounded-full bg-zinc-900 text-white text-xs font-bold shrink-0">+ Jadwal</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            ${state.db.schedules.map(sch => {
+              const tutor = state.db.users_profile.find(u => u.id === sch.tutor_id);
+              const stu = state.db.students.find(s => s.id === sch.student_id);
+              return `
+                <div class="bg-white rounded-3xl p-5 border border-zinc-100 shadow-sm">
+                  <div class="flex items-center justify-between mb-3">
+                    <span class="px-3 py-1 rounded-full bg-brand-lavender text-xs font-extrabold">${escapeHtml(sch.day_of_week)}</span>
+                    <span class="text-xs font-bold text-zinc-500">${escapeHtml(sch.start_time)} - ${escapeHtml(sch.end_time)} WIB</span>
+                  </div>
+                  <div class="font-extrabold text-base">${escapeHtml(sch.subject)}</div>
+                  <div class="mt-3 pt-3 border-t border-zinc-100 space-y-1 text-xs text-zinc-600">
+                    <div>Tutor: <strong class="text-zinc-900">${escapeHtml(tutor ? tutor.full_name : '-')}</strong></div>
+                    <div>Siswa: <strong class="text-zinc-900">${escapeHtml(stu ? stu.student_name : '-')}</strong> (${escapeHtml(stu ? stu.grade_level : '')})</div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminMonitor() {
+      const tutors = state.db.users_profile.filter(u => u.role === 'tutor');
+      const list = state.db.attendances.filter(a => {
+        const matchMonth = !state.filterMonth || a.attendance_date.startsWith(state.filterMonth);
+        const matchPay = state.filterPayStatus === 'all' ||
+          (state.filterPayStatus === 'paid' && a.is_fee_paid) ||
+          (state.filterPayStatus === 'unpaid' && !a.is_fee_paid);
+        const matchTutor = state.filterTutorId === 'all' || a.tutor_id === state.filterTutorId;
+        return matchMonth && matchPay && matchTutor;
+      });
+      const totalFee = list.reduce((s, a) => s + Number(a.earned_fee || 0), 0);
+
+      const tutorOptions = tutors.map(t => {
+        const sel = state.filterTutorId === t.id ? 'selected' : '';
+        return `<option value="${t.id}" ${sel}>${escapeHtml(t.full_name)}</option>`;
+      }).join('');
+
+      return `
+        <div class="fade-in space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold">Monitor <span class="hl-pink">Absensi &amp; Honor</span></h1>
+              <p class="text-sm text-zinc-500">Verifikasi foto selfie, lokasi GPS, dan tandai pembayaran honor tutor.</p>
+            </div>
+            <button onclick="window.dwibasa.printRekapPDF()" class="px-4 py-2.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold flex items-center gap-2 self-start sm:self-center shadow-sm transition active:scale-95">
+              <i data-lucide="file-down" class="w-4 h-4"></i>
+              <span>Cetak / Rekap PDF</span>
+            </button>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="bg-white rounded-3xl p-4 border border-zinc-100 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="month" value="${state.filterMonth}" onchange="window.dwibasa.setFilterMonth(this.value)" class="px-3 py-2 rounded-2xl border border-zinc-200 text-xs font-bold" />
+              <select onchange="window.dwibasa.setFilterTutor(this.value)" class="px-3 py-2 rounded-2xl border border-zinc-200 text-xs font-bold bg-white">
+                <option value="all" ${state.filterTutorId === 'all' ? 'selected' : ''}>Semua Tutor</option>
+                ${tutorOptions}
+              </select>
+              <select onchange="window.dwibasa.setFilterPay(this.value)" class="px-3 py-2 rounded-2xl border border-zinc-200 text-xs font-bold bg-white">
+                <option value="all" ${state.filterPayStatus === 'all' ? 'selected' : ''}>Semua Status</option>
+                <option value="unpaid" ${state.filterPayStatus === 'unpaid' ? 'selected' : ''}>Belum Dibayar</option>
+                <option value="paid" ${state.filterPayStatus === 'paid' ? 'selected' : ''}>Sudah Dibayar</option>
+              </select>
+            </div>
+            <div class="px-4 py-2 rounded-2xl bg-brand-amber text-xs font-extrabold">
+              Total Honor: ${formatRupiah(totalFee)}
+            </div>
+          </div>
+
+          <!-- Cards -->
+          <div class="space-y-3">
+            ${list.length === 0 ? `<div class="bg-white rounded-3xl p-8 text-center text-sm text-zinc-400">Tidak ada data absensi pada filter ini.</div>` : list.map(a => {
+              const tutor = state.db.users_profile.find(u => u.id === a.tutor_id);
+              const stu = state.db.students.find(s => s.id === a.student_id);
+              const tutorName = tutor ? tutor.full_name : '-';
+              const stuName = stu ? stu.student_name : '-';
+              return `
+                <div class="bg-white rounded-3xl p-4 border border-zinc-100 shadow-sm flex flex-col sm:flex-row gap-4">
+                  <img src="${a.selfie_base64_or_url}" onclick="window.dwibasa.previewSelfieModal('${a.selfie_base64_or_url}', '${escapeHtml(tutorName)}', '${escapeHtml(formatDateIndo(a.attendance_date))} • ${escapeHtml(formatTimeIndo(a.submitted_at))}')" class="w-full sm:w-28 h-40 sm:h-28 rounded-2xl object-cover cursor-pointer shrink-0 border border-zinc-100" />
+                  <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div class="font-extrabold text-sm">${escapeHtml(tutorName)}</div>
+                        <div class="text-xs text-zinc-500">Siswa: <strong>${escapeHtml(stuName)}</strong> • ${formatDateIndo(a.attendance_date)} (${formatTimeIndo(a.submitted_at)})</div>
+                      </div>
+                      <div class="text-right">
+                        <div class="font-extrabold text-sm text-zinc-900">${formatRupiah(a.earned_fee)}</div>
+                        <div class="text-[11px] font-semibold text-zinc-500">Jarak: ${a.distance_meters}m</div>
+                      </div>
+                    </div>
+                    <p class="mt-2 text-xs text-zinc-600 bg-zinc-50 p-2.5 rounded-xl">${escapeHtml(a.lesson_notes)}</p>
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <a href="https://maps.google.com/?q=${a.latitude},${a.longitude}" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-bold text-violet-700 hover:underline">
+                        <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Lihat Lokasi GPS
+                      </a>
+                      <button onclick="window.dwibasa.toggleFeePaid('${a.id}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold transition ${a.is_fee_paid ? 'bg-emerald-200 text-zinc-900' : 'bg-zinc-900 text-white'}">
+                        ${a.is_fee_paid ? '✓ Sudah Dibayar' : 'Tandai Sudah Dibayar'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminSettings() {
+      const cfg = state.db.app_settings;
+      const currentLogo = state.tempLogoData !== null ? state.tempLogoData : (cfg.logo_url || '');
+      const urlVal = (currentLogo && !currentLogo.startsWith('data:')) ? currentLogo : '';
+      return `
+        <div class="fade-in space-y-5 max-w-xl">
+          <div>
+            <h1 class="text-2xl font-extrabold">Pengaturan <span class="hl-lavender">DWIBASA</span></h1>
+            <p class="text-sm text-zinc-500">Konfigurasi logo lembaga, radius GPS, dan tarif honor default.</p>
+          </div>
+          <form onsubmit="window.dwibasa.saveSettings(event)" class="bg-white rounded-3xl p-6 border border-zinc-100 shadow-sm space-y-4">
+            <div>
+              <label class="text-xs font-bold text-zinc-700 block mb-2">Logo Lembaga</label>
+              <div class="flex items-center gap-4 p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80">
+                <div id="settings-logo-preview" class="shrink-0">
+                  ${currentLogo
+                    ? `<img src="${currentLogo}" class="w-16 h-16 rounded-2xl object-cover border border-zinc-200 bg-white" />`
+                    : `<div class="w-16 h-16 rounded-2xl bg-brand-lavender flex items-center justify-center font-extrabold text-xl text-zinc-900">DB</div>`
+                  }
+                </div>
+                <div class="flex-1 min-w-0 space-y-2">
+                  <div class="flex flex-wrap gap-2">
+                    <label class="px-3.5 py-1.5 rounded-full bg-zinc-900 text-white text-xs font-bold cursor-pointer hover:bg-zinc-800 transition">
+                      Upload Logo
+                      <input type="file" accept="image/*" onchange="window.dwibasa.handleLogoFileChange(event)" class="hidden" />
+                    </label>
+                    <button type="button" onclick="window.dwibasa.clearLogoSelection()" class="px-3.5 py-1.5 rounded-full bg-white border border-zinc-200 text-rose-600 text-xs font-bold hover:bg-rose-50 transition">
+                      Hapus
+                    </button>
+                  </div>
+                  <input id="settings-logo-url" type="url" value="${urlVal}" oninput="window.dwibasa.handleLogoUrlInput(this.value)" placeholder="Atau tempel URL logo (opsional)" class="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs bg-white" />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Nama Lembaga</label>
+              <input required name="institution_name" value="${escapeHtml(cfg.institution_name)}" class="w-full mt-1 px-4 py-3 rounded-2xl border border-zinc-200 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Radius Toleransi GPS (Meter)</label>
+              <input required type="number" name="max_radius_meters" value="${cfg.max_radius_meters}" class="w-full mt-1 px-4 py-3 rounded-2xl border border-zinc-200 text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-zinc-700">Tarif Default Honor / Sesi (Rp)</label>
+              <input required type="number" name="default_fee_per_session" value="${cfg.default_fee_per_session}" class="w-full mt-1 px-4 py-3 rounded-2xl border border-zinc-200 text-sm" />
+            </div>
+            <button type="submit" class="w-full bg-zinc-900 text-white py-3.5 rounded-full font-bold text-sm">Simpan Pengaturan</button>
+          </form>
+          <button onclick="window.dwibasa.handleLogout()" class="w-full py-3.5 rounded-full bg-rose-50 text-rose-600 font-bold text-sm hover:bg-rose-100 transition">Keluar dari Akun Admin</button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RENDER KONTEN TUTOR
+    // =========================================================================
+    function renderTutorHome() {
+      const myAtt = state.db.attendances.filter(a => a.tutor_id === state.currentUser.id && a.attendance_date.startsWith(new Date().toISOString().slice(0, 7)));
+      const myHonor = myAtt.reduce((s, a) => s + Number(a.earned_fee || 0), 0);
+      const mySch = state.db.schedules.filter(s => s.tutor_id === state.currentUser.id);
+      return `
+        <div class="fade-in space-y-6">
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold">Halo, <span class="hl-amber">${escapeHtml(state.currentUser.full_name.split(',')[0])}</span></h1>
+            <p class="text-sm text-zinc-500 mt-1">Siap mengajar hari ini? Cukup 1x absensi per sesi.</p>
+          </div>
+
+          <div class="bg-brand-lavender rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="inline-block px-3 py-1 rounded-full bg-white/70 text-[11px] font-bold uppercase mb-2">Estimasi Honor Bulan Ini</span>
+              <div class="text-3xl sm:text-4xl font-extrabold">${formatRupiah(myHonor)}</div>
+              <div class="text-xs font-semibold text-zinc-800 mt-1">${myAtt.length} Sesi Selesai • Tarif ${formatRupiah(state.currentUser.fee_per_session)}/sesi</div>
+            </div>
+            <button onclick="window.dwibasa.switchTab('tutor_checkin')" class="bg-zinc-900 text-white py-3.5 px-6 rounded-full text-sm font-bold flex items-center gap-3 self-start sm:self-center">
+              <span>Absen Sekarang</span>
+              <span class="w-7 h-7 rounded-full bg-white text-zinc-900 flex items-center justify-center"><i data-lucide="camera" class="w-4 h-4"></i></span>
+            </button>
+          </div>
+
+          <div>
+            <h2 class="text-base font-extrabold mb-3">Jadwal Mengajar Anda</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${mySch.map(sch => {
+                const stu = state.db.students.find(s => s.id === sch.student_id);
+                return `
+                  <div class="bg-white rounded-3xl p-5 border border-zinc-100 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="px-3 py-1 rounded-full bg-amber-100 text-xs font-extrabold">${escapeHtml(sch.day_of_week)}</span>
+                      <span class="text-xs font-bold text-zinc-500">${escapeHtml(sch.start_time)} - ${escapeHtml(sch.end_time)}</span>
+                    </div>
+                    <div class="font-extrabold text-base">${escapeHtml(sch.subject)}</div>
+                    <div class="text-xs text-zinc-500 mt-1">Siswa: <strong class="text-zinc-900">${escapeHtml(stu ? stu.student_name : '-')}</strong></div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTutorCheckin() {
+      const mySch = state.db.schedules.filter(s => s.tutor_id === state.currentUser.id);
+      if (!state.selectedScheduleId && mySch.length > 0) state.selectedScheduleId = mySch[0].id;
+      return `
+        <div class="fade-in space-y-5 max-w-xl">
+          <div>
+            <h1 class="text-2xl font-extrabold">Absensi <span class="hl-mint">1 Kali Sesi</span></h1>
+            <p class="text-sm text-zinc-500">Ambil foto selfie, lokasi GPS, dan catatan materi.</p>
+          </div>
+
+          <form onsubmit="window.dwibasa.submitAttendance(event)" class="bg-white rounded-3xl p-5 sm:p-6 border border-zinc-100 shadow-sm space-y-4">
+            <div>
+              <label class="text-xs font-bold text-zinc-700">1. Pilih Jadwal Les</label>
+              <select name="schedule_id" onchange="window.dwibasa.setSelectedSchedule(this.value)" class="w-full mt-1 px-4 py-3 rounded-2xl border border-zinc-200 text-sm bg-white font-semibold">
+                ${mySch.map(s => {
+                  const stu = state.db.students.find(st => st.id === s.student_id);
+                  return `<option value="${s.id}" ${state.selectedScheduleId === s.id ? 'selected' : ''}>${escapeHtml(s.subject)} — ${escapeHtml(stu ? stu.student_name : '-')} (${escapeHtml(s.day_of_week)})</option>`;
+                }).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-zinc-700">2. Foto Selfie Bukti Kunjungan</label>
+              <div class="mt-1.5 rounded-2xl overflow-hidden bg-zinc-100 border border-dashed border-zinc-300 relative min-h-[200px] flex flex-col items-center justify-center p-3">
+                ${state.capturedSelfie ? `
+                  <img src="${state.capturedSelfie}" class="w-full max-h-64 object-cover rounded-xl" />
+                  <button type="button" onclick="window.dwibasa.retakeSelfie()" class="mt-3 px-4 py-2 rounded-full bg-zinc-900 text-white text-xs font-bold">Foto Ulang</button>
+                ` : `
+                  <video id="camera-video" autoplay playsinline class="w-full max-h-64 object-cover rounded-xl hidden"></video>
+                  <div id="camera-fallback" class="text-center py-4">
+                    <div class="w-12 h-12 rounded-2xl bg-white mx-auto flex items-center justify-center mb-2 shadow-sm">
+                      <i data-lucide="camera" class="w-6 h-6 text-zinc-700"></i>
+                    </div>
+                    <p class="text-xs text-zinc-500 mb-3">Aktifkan kamera depan atau unggah foto selfie.</p>
+                    <div class="flex flex-wrap justify-center gap-2">
+                      <button type="button" onclick="window.dwibasa.startCamera()" class="px-4 py-2 rounded-full bg-zinc-900 text-white text-xs font-bold">Buka Kamera</button>
+                      <label class="px-4 py-2 rounded-full bg-brand-lavender text-zinc-900 text-xs font-bold cursor-pointer">
+                        Unggah Foto
+                        <input type="file" accept="image/*" capture="user" onchange="window.dwibasa.handleFileSelfie(event)" class="hidden" />
+                      </label>
+                    </div>
+                  </div>
+                  <button type="button" id="btn-snap" onclick="window.dwibasa.capturePhoto()" class="${state.cameraStream ? '' : 'hidden'} mt-3 px-5 py-2.5 rounded-full bg-zinc-900 text-white text-xs font-bold">Ambil Foto</button>
+                `}
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-zinc-700">3. Lokasi GPS</label>
+              <div class="mt-1.5 flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200">
+                <div class="text-xs">
+                  ${state.gpsCoords ? `
+                    <div class="font-bold text-emerald-700">✓ Lokasi Terkunci (${state.gpsCoords.lat}, ${state.gpsCoords.lng})</div>
+                    <div class="text-zinc-500">Jarak ke rumah siswa: <strong>${state.gpsDistance ?? 0} meter</strong></div>
+                  ` : `<div class="text-zinc-500">Lokasi belum diambil</div>`}
+                </div>
+                <button type="button" id="btn-detect-gps" onclick="window.dwibasa.detectGPS()" class="px-3.5 py-2 rounded-full bg-zinc-900 text-white text-xs font-bold shrink-0">Ambil GPS</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="text-xs font-bold text-zinc-700">4. Catatan Materi Hari Ini</label>
+              <textarea required name="lesson_notes" rows="3" placeholder="Tuliskan materi yang diajarkan dan perkembangan siswa..." class="w-full mt-1 px-4 py-3 rounded-2xl border border-zinc-200 text-sm"></textarea>
+            </div>
+
+            <button type="submit" class="w-full bg-zinc-900 text-white py-3.5 rounded-full font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition">
+              <span>Kirim Absensi &amp; Catat Honor</span>
+              <i data-lucide="check-circle" class="w-4 h-4"></i>
+            </button>
+          </form>
+        </div>
+      `;
+    }
+
+    function renderTutorHistory() {
+      const myAtt = state.db.attendances.filter(a => a.tutor_id === state.currentUser.id);
+      return `
+        <div class="fade-in space-y-5">
+          <div>
+            <h1 class="text-2xl font-extrabold">Riwayat &amp; <span class="hl-amber">Honor Saya</span></h1>
+            <p class="text-sm text-zinc-500">Daftar sesi mengajar yang telah disubmit beserta status pembayaran.</p>
+          </div>
+          <div class="space-y-3">
+            ${myAtt.map(a => {
+              const stu = state.db.students.find(s => s.id === a.student_id);
+              return `
+                <div class="bg-white rounded-3xl p-4 border border-zinc-100 shadow-sm flex gap-3.5">
+                  <img src="${a.selfie_base64_or_url}" onclick="window.dwibasa.previewSelfieModal('${a.selfie_base64_or_url}', 'Bukti Absensi', '${escapeHtml(formatDateIndo(a.attendance_date))}')" class="w-20 h-20 rounded-2xl object-cover cursor-pointer shrink-0" />
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="font-extrabold text-sm">${escapeHtml(stu ? stu.student_name : '-')}</div>
+                      <div class="font-extrabold text-sm">${formatRupiah(a.earned_fee)}</div>
+                    </div>
+                    <div class="text-xs text-zinc-500">${formatDateIndo(a.attendance_date)} • ${formatTimeIndo(a.submitted_at)}</div>
+                    <p class="text-xs text-zinc-600 mt-1 line-clamp-2">${escapeHtml(a.lesson_notes)}</p>
+                    <div class="mt-2">
+                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${a.is_fee_paid ? 'bg-emerald-200 text-zinc-900' : 'bg-amber-200 text-zinc-900'}">
+                        ${a.is_fee_paid ? 'Sudah Dibayar' : 'Belum Dibayar'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTutorProfile() {
+      return `
+        <div class="fade-in space-y-5 max-w-md">
+          <div class="bg-white rounded-3xl p-6 border border-zinc-100 shadow-sm text-center">
+            <div class="relative inline-block mb-3">
+              <img src="${state.currentUser.avatar_url}" onerror="this.src='https://placehold.co/120x120/C7B8FA/18181B.png?text=TR'" class="w-24 h-24 rounded-3xl mx-auto object-cover border-2 border-zinc-100 shadow-sm" />
+              <label class="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center cursor-pointer shadow-md hover:bg-zinc-800 transition" title="Ganti Foto Profil">
+                <i data-lucide="camera" class="w-4 h-4"></i>
+                <input type="file" accept="image/*" onchange="window.dwibasa.handleTutorSelfAvatarUpload(event)" class="hidden" />
+              </label>
+            </div>
+            <h2 class="text-xl font-extrabold">${escapeHtml(state.currentUser.full_name)}</h2>
+            <p class="text-xs text-zinc-500">Username: ${escapeHtml(state.currentUser.username)} • ${escapeHtml(state.currentUser.phone || '-')}</p>
+            <div class="mt-4 p-4 rounded-2xl bg-brand-lavender">
+              <div class="text-xs font-semibold text-zinc-700">Tarif Honor per Sesi</div>
+              <div class="text-2xl font-extrabold mt-0.5">${formatRupiah(state.currentUser.fee_per_session)}</div>
+            </div>
+          </div>
+          <button onclick="window.dwibasa.handleLogout()" class="w-full py-3.5 rounded-full bg-zinc-900 text-white font-bold text-sm">Keluar Akun</button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RENDER KONTEN ORANG TUA (TANPA NOMINAL HONOR TUTOR)
+    // =========================================================================
+    function renderParentHome() {
+      const myStudents = state.db.students.filter(s => s.parent_id === state.currentUser.id);
+      const stuIds = myStudents.map(s => s.id);
+      const myAtt = state.db.attendances.filter(a => stuIds.includes(a.student_id));
+      const mySch = state.db.schedules.filter(s => stuIds.includes(s.student_id));
+
+      return `
+        <div class="fade-in space-y-6">
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold">Halo, <span class="hl-pink">${escapeHtml(state.currentUser.full_name)}</span></h1>
+            <p class="text-sm text-zinc-500 mt-1">Pantau kehadiran dan materi belajar ananda bersama tutor.</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3.5">
+            <div class="bg-brand-mint rounded-3xl p-5">
+              <div class="text-3xl font-extrabold">${myAtt.length}</div>
+              <div class="text-xs font-bold text-zinc-800 mt-1">Total Sesi Hadir</div>
+            </div>
+            <div class="bg-brand-lavender rounded-3xl p-5">
+              <div class="text-3xl font-extrabold">${mySch.length}</div>
+              <div class="text-xs font-bold text-zinc-800 mt-1">Jadwal Aktif</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl p-5 border border-zinc-100 shadow-sm">
+            <h2 class="font-extrabold text-base mb-3">Jadwal Les Ananda</h2>
+            <div class="space-y-2.5">
+              ${mySch.map(sch => {
+                const tutor = state.db.users_profile.find(u => u.id === sch.tutor_id);
+                return `
+                  <div class="p-3.5 rounded-2xl bg-zinc-50 flex items-center justify-between gap-2">
+                    <div>
+                      <div class="font-extrabold text-sm">${escapeHtml(sch.subject)}</div>
+                      <div class="text-xs text-zinc-500">Tutor: ${escapeHtml(tutor ? tutor.full_name : '-')}</div>
+                    </div>
+                    <div class="text-right">
+                      <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-[11px] font-bold">${escapeHtml(sch.day_of_week)}</span>
+                      <div class="text-[11px] text-zinc-500 mt-0.5">${escapeHtml(sch.start_time)} WIB</div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderParentHistory() {
+      const stuIds = state.db.students.filter(s => s.parent_id === state.currentUser.id).map(s => s.id);
+      const myAtt = state.db.attendances.filter(a => stuIds.includes(a.student_id));
+      return `
+        <div class="fade-in space-y-5">
+          <div>
+            <h1 class="text-2xl font-extrabold">Bukti <span class="hl-mint">Kehadiran Tutor</span></h1>
+            <p class="text-sm text-zinc-500">Foto selfie kunjungan, jam hadir, lokasi, dan catatan materi belajar.</p>
+          </div>
+          <div class="space-y-3">
+            ${myAtt.map(a => {
+              const tutor = state.db.users_profile.find(u => u.id === a.tutor_id);
+              const stu = state.db.students.find(s => s.id === a.student_id);
+              return `
+                <div class="bg-white rounded-3xl p-4 border border-zinc-100 shadow-sm flex flex-col sm:flex-row gap-4">
+                  <img src="${a.selfie_base64_or_url}" onclick="window.dwibasa.previewSelfieModal('${a.selfie_base64_or_url}', 'Kunjungan ${escapeHtml(tutor ? tutor.full_name : '')}', '${escapeHtml(formatDateIndo(a.attendance_date))}')" class="w-full sm:w-28 h-40 sm:h-28 rounded-2xl object-cover cursor-pointer shrink-0" />
+                  <div class="flex-1 min-w-0">
+                    <div class="font-extrabold text-sm">${escapeHtml(tutor ? tutor.full_name : '-')}</div>
+                    <div class="text-xs text-zinc-500">Siswa: ${escapeHtml(stu ? stu.student_name : '-')} • ${formatDateIndo(a.attendance_date)} (${formatTimeIndo(a.submitted_at)})</div>
+                    <p class="mt-2 text-xs text-zinc-600 bg-zinc-50 p-2.5 rounded-xl">${escapeHtml(a.lesson_notes)}</p>
+                    <a href="https://maps.google.com/?q=${a.latitude},${a.longitude}" target="_blank" class="inline-flex items-center gap-1.5 mt-2.5 text-xs font-bold text-violet-700 hover:underline">
+                      <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Lihat Lokasi Kedatangan
+                    </a>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderParentProfile() {
+      const myStudents = state.db.students.filter(s => s.parent_id === state.currentUser.id);
+      return `
+        <div class="fade-in space-y-5 max-w-md">
+          <div class="bg-white rounded-3xl p-6 border border-zinc-100 shadow-sm text-center">
+            <img src="${state.currentUser.avatar_url}" class="w-20 h-20 rounded-3xl mx-auto mb-3 object-cover" />
+            <h2 class="text-xl font-extrabold">${escapeHtml(state.currentUser.full_name)}</h2>
+            <p class="text-xs text-zinc-500">Orang Tua • ${escapeHtml(state.currentUser.phone || '-')}</p>
+          </div>
+          <div class="bg-white rounded-3xl p-5 border border-zinc-100 shadow-sm">
+            <h3 class="font-extrabold text-sm mb-3">Profil Ananda</h3>
+            ${myStudents.map(s => `
+              <div class="p-3 rounded-2xl bg-zinc-50 text-xs space-y-1">
+                <div class="font-extrabold text-sm">${escapeHtml(s.student_name)}</div>
+                <div class="text-zinc-500">${escapeHtml(s.grade_level)}</div>
+                <div class="text-zinc-600">${escapeHtml(s.address)}</div>
+              </div>
+            `).join('')}
+          </div>
+          <button onclick="window.dwibasa.handleLogout()" class="w-full py-3.5 rounded-full bg-zinc-900 text-white font-bold text-sm">Keluar Akun</button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // MAIN RENDER LOOP
+    // =========================================================================
+    function render() {
+      const root = document.getElementById('dwibasa-app-root');
+      if (!state.currentUser) {
+        root.innerHTML = renderLogin();
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      const navItems = getNavItems(state.currentUser.role);
+      let contentHtml = '';
+      switch (state.activeTab) {
+        case 'dashboard': contentHtml = renderAdminDashboard(); break;
+        case 'users': contentHtml = renderAdminUsers(); break;
+        case 'schedules': contentHtml = renderAdminSchedules(); break;
+        case 'monitor': contentHtml = renderAdminMonitor(); break;
+        case 'settings': contentHtml = renderAdminSettings(); break;
+        case 'tutor_home': contentHtml = renderTutorHome(); break;
+        case 'tutor_checkin': contentHtml = renderTutorCheckin(); break;
+        case 'tutor_history': contentHtml = renderTutorHistory(); break;
+        case 'tutor_profile': contentHtml = renderTutorProfile(); break;
+        case 'parent_home': contentHtml = renderParentHome(); break;
+        case 'parent_history': contentHtml = renderParentHistory(); break;
+        case 'parent_profile': contentHtml = renderParentProfile(); break;
+        default: contentHtml = renderAdminDashboard();
+      }
+
+      root.innerHTML = `
+        <div class="min-h-screen flex flex-col">
+          <!-- Fixed Desktop Sidebar -->
+          <aside class="desktop-sidebar fixed left-0 top-0 bottom-0 w-[270px] bg-white border-r border-zinc-100 p-6 flex-col justify-between z-30">
+            <div>
+              <div class="flex items-center gap-3 mb-8">
+                ${renderBrandLogo('w-11 h-11', 'text-lg')}
+                <div>
+                  <div class="font-extrabold text-base leading-tight">${escapeHtml(state.db.app_settings.institution_name)}</div>
+                  <div class="text-[11px] font-bold uppercase text-zinc-400">${escapeHtml(state.currentUser.role.replace('_', ' '))}</div>
+                </div>
+              </div>
+              <nav class="space-y-1.5">
+                ${navItems.map(item => `
+                  <button onclick="window.dwibasa.switchTab('${item.id}')" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold transition ${state.activeTab === item.id ? 'bg-zinc-900 text-white shadow-sm' : 'text-zinc-600 hover:bg-zinc-50'}">
+                    <i data-lucide="${item.icon}" class="w-4 h-4"></i>
+                    <span>${escapeHtml(item.label)}</span>
+                  </button>
+                `).join('')}
+              </nav>
+            </div>
+            <div class="pt-4 border-t border-zinc-100 flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-extrabold truncate">${escapeHtml(state.currentUser.full_name)}</div>
+                <button onclick="window.dwibasa.handleLogout()" class="text-[11px] font-bold text-rose-500 hover:underline">Keluar</button>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Main Content -->
+          <main class="main-content-area flex-1 p-4 sm:p-6 lg:p-8 max-w-5xl w-full mx-auto">
+            <!-- Mobile Header (Bersih: hanya logo lembaga, nama, dan role) -->
+            <header class="lg:hidden flex items-center justify-between mb-6">
+              <div class="flex items-center gap-3">
+                ${renderBrandLogo('w-10 h-10', 'text-sm')}
+                <div>
+                  <div class="text-sm font-extrabold leading-tight">${escapeHtml(state.currentUser.full_name)}</div>
+                  <div class="text-[11px] font-semibold text-zinc-500 capitalize">${escapeHtml(state.currentUser.role.replace('_', ' '))} • DWIBASA</div>
+                </div>
+              </div>
+              <button onclick="window.dwibasa.handleLogout()" class="w-10 h-10 rounded-full bg-white border border-zinc-100 shadow-sm flex items-center justify-center text-zinc-600" title="Keluar">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+              </button>
+            </header>
+
+            ${contentHtml}
+          </main>
+
+          <!-- Floating Mobile Bottom Navigation Bar -->
+          <nav class="mobile-bottom-nav fixed bottom-4 left-4 right-4 max-w-md mx-auto bg-zinc-900 rounded-full px-3 py-2.5 items-center justify-around shadow-2xl z-40">
+            ${navItems.map(item => `
+              <button onclick="window.dwibasa.switchTab('${item.id}')" class="w-11 h-11 rounded-full flex items-center justify-center transition ${state.activeTab === item.id ? 'bg-brand-lavender text-zinc-900' : 'text-zinc-400 hover:text-white'}" title="${escapeHtml(item.label)}">
+                <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+              </button>
+            `).join('')}
+          </nav>
+        </div>
+      `;
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Ekspos API ke window untuk inline event handlers
+    window.dwibasa = {
+      setLoginMode: (m) => { state.loginMode = m; render(); },
+      handleLogin,
+      handleLogout,
+      fillDemo,
+      switchTab,
+      closeModal,
+      previewSelfieModal,
+      startCamera,
+      capturePhoto,
+      retakeSelfie: () => { state.capturedSelfie = null; render(); setTimeout(startCamera, 100); },
+      handleFileSelfie,
+      detectGPS,
+      setSelectedSchedule: (id) => { state.selectedScheduleId = id; updateDistanceForSelectedSchedule(); render(); },
+      submitAttendance,
+      toggleFeePaid,
+      setFilterMonth: (m) => { state.filterMonth = m; render(); },
+      setFilterPay: (p) => { state.filterPayStatus = p; render(); },
+      setFilterTutor: (t) => { state.filterTutorId = t; render(); },
+      printRekapPDF,
+      openAddUserModal,
+      openEditTutorModal,
+      updateTutor,
+      saveUser,
+      openAddStudentModal,
+      saveStudent,
+      openAddScheduleModal,
+      saveSchedule,
+      saveSettings,
+      handleLogoFileChange,
+      handleLogoUrlInput,
+      clearLogoSelection,
+      handleTutorAvatarFileChange,
+      handleTutorAvatarUrlInput,
+      handleTutorSelfAvatarUpload,
+    };
+
+    // Inisialisasi Awal
+    (async () => {
+      if (!IS_PREVIEW && supabase) await autoSetupDatabase();
+      render();
+    })();
+  </script>
+</body>
+</html>
