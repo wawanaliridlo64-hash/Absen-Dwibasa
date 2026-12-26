@@ -7,9 +7,44 @@
   <meta name="theme-color" content="#C7B8FA" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+   
+    <!-- Favicon Browser -->
+    <link rel="icon" type="image/png"
+    href="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgFADffYyTzl0w6CLPYMZ2MDdpnobXa2wWA50pCzSDVkt8ZcEWBDIknII-zSS8V7Qh_v80tUe_3zjbfonDW1N-dyePyZnZC15SjvG-zepc4ha-M9namIlgBsewMyqpEgca018o0NIpM1yGTuHpFJd_R0U8G7LOuNw31WXpAiJ7zGuRfnqnOpGPEjJxZke0/s1084/dwibasa.jpeg">
+
+    <link rel="apple-touch-icon"
+    href="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgFADffYyTzl0w6CLPYMZ2MDdpnobXa2wWA50pCzSDVkt8ZcEWBDIknII-zSS8V7Qh_v80tUe_3zjbfonDW1N-dyePyZnZC15SjvG-zepc4ha-M9namIlgBsewMyqpEgca018o0NIpM1yGTuHpFJd_R0U8G7LOuNw31WXpAiJ7zGuRfnqnOpGPEjJxZke0/s1084/dwibasa.jpeg">
+
 
   <!-- PWA Manifest sebagai Data URI -->
-  <link rel="manifest" href='data:application/manifest+json;utf8,{"name":"DWIBASA Home Tutor","short_name":"DWIBASA","start_url":".","display":"standalone","background_color":"#F8F7FC","theme_color":"#C7B8FA","icons":[{"src":"https://placehold.co/192x192/C7B8FA/18181B.png?text=DB","sizes":"192x192","type":"image/png"},{"src":"https://placehold.co/512x512/C7B8FA/18181B.png?text=DWIBASA","sizes":"512x512","type":"image/png"}]}' />
+  <link rel="manifest" id="app-manifest" />
+  <meta name="theme-color" content="#C7B8FA" />
+  <link rel="apple-touch-icon" id="app-icon" />
+  <script>
+    (() => {
+      const icon = n => {
+        const c = document.createElement('canvas'); c.width = c.height = n;
+        const x = c.getContext('2d');
+        x.fillStyle = '#C7B8FA'; x.fillRect(0, 0, n, n);
+        x.fillStyle = '#18181B'; x.font = `bold ${n * 0.38}px sans-serif`;
+        x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('DB', n / 2, n / 2);
+        return c.toDataURL('image/png');
+      };
+      const url = location.href.split(/[?#]/)[0];
+      const manifest = {
+        name: 'DWIBASA Home Tutor', short_name: 'DWIBASA', start_url: url, scope: new URL('./', url).href,
+        display: 'standalone', background_color: '#F8F7FC', theme_color: '#C7B8FA',
+        icons: [192, 512].map(n => ({ src: icon(n), sizes: `${n}x${n}`, type: 'image/png' }))
+      };
+      if (location.protocol.startsWith('http')) {
+        document.getElementById('app-manifest').href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
+      }
+      document.getElementById('app-icon').href = icon(192);
+    })();
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault(); window.installEvent = e; window.showInstallBanner && showInstallBanner();
+    });
+  </script>
 
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -169,22 +204,6 @@
       ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
 
-    // Registrasi Service Worker via Blob untuk dukungan PWA Offline
-    if ('serviceWorker' in navigator) {
-      try {
-        const swCode = [
-          "const CACHE_NAME = 'dwibasa-pwa-v1';",
-          "self.addEventListener('install', (e) => { self.skipWaiting(); });",
-          "self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });",
-          "self.addEventListener('fetch', (e) => { e.respondWith(fetch(e.request).catch(() => new Response('Offline mode'))); });"
-        ].join('\n');
-        const blob = new Blob([swCode], { type: 'application/javascript' });
-        const swUrl = URL.createObjectURL(blob);
-        navigator.serviceWorker.register(swUrl).catch(() => {});
-      } catch (err) {
-        console.warn('SW registration skipped:', err);
-      }
-    }
 
     // =========================================================================
     // DATA MOCK & STATE GLOBAL (Lokal / Preview Mode)
@@ -552,12 +571,10 @@
     async function handleTutorSelfAvatarUpload(e) {
       const file = e.target.files?.[0];
       readImageAsBase64(file, async (dataUrl) => {
+        if (!await trySave('users_profile', state.currentUser.id, { avatar_url: dataUrl })) return;
         state.currentUser.avatar_url = dataUrl;
         const idx = state.db.users_profile.findIndex(u => u.id === state.currentUser.id);
         if (idx !== -1) state.db.users_profile[idx].avatar_url = dataUrl;
-        if (!IS_PREVIEW && supabase) {
-          await supabase.from('users_profile').update({ avatar_url: dataUrl }).eq('id', state.currentUser.id);
-        }
         localStorage.setItem('dwibasa_session', JSON.stringify(state.currentUser));
         saveLocalDb();
         showToast('Foto profil Anda berhasil diperbarui!');
@@ -570,12 +587,16 @@
     // =========================================================================
     async function autoSetupDatabase() {
       if (IS_PREVIEW || !supabase) return;
+      // Buang data contoh (ID-nya bukan UUID) yang tersimpan di browser
+      for (const k of ['users_profile', 'students', 'schedules', 'attendances']) {
+        state.db[k] = state.db[k].filter(x => String(x.id).length === 36);
+      }
       try {
         const { data: cfg } = await supabase.from('app_settings').select('*').limit(1);
         if (cfg && cfg.length > 0) state.db.app_settings = cfg[0];
 
         const { data: profiles } = await supabase.from('users_profile').select('*');
-        if (profiles && profiles.length > 0) state.db.users_profile = profiles;
+        if (profiles) state.db.users_profile = profiles;
 
         const { data: stu } = await supabase.from('students').select('*');
         if (stu) state.db.students = stu;
@@ -847,7 +868,7 @@
       const dist = state.gpsDistance ?? 0;
 
       const newAtt = {
-        id: 'att-' + Date.now(),
+        id: crypto.randomUUID(),
         schedule_id: scheduleId,
         tutor_id: state.currentUser.id,
         student_id: sch.student_id,
@@ -881,13 +902,12 @@
     // =========================================================================
     // CRUD ADMIN ACTIONS
     // =========================================================================
-    function toggleFeePaid(attId) {
+    async function toggleFeePaid(attId) {
       const att = state.db.attendances.find(a => a.id === attId);
       if (!att) return;
-      att.is_fee_paid = !att.is_fee_paid;
-      if (!IS_PREVIEW && supabase) {
-        supabase.from('attendances').update({ is_fee_paid: att.is_fee_paid }).eq('id', attId);
-      }
+      const paid = !att.is_fee_paid;
+      if (!await trySave('attendances', attId, { is_fee_paid: paid })) return;
+      att.is_fee_paid = paid;
       saveLocalDb();
       showToast(att.is_fee_paid ? 'Status honor ditandai SUDAH DIBAYAR' : 'Status honor dikembalikan ke BELUM DIBAYAR');
       render();
@@ -983,23 +1003,19 @@
       `);
     }
 
-    function updateTutor(e, tutorId) {
+    async function updateTutor(e, tutorId) {
       e.preventDefault();
       const f = e.target;
       const t = state.db.users_profile.find(u => u.id === tutorId);
       if (!t) return;
-      t.full_name = f.full_name.value.trim();
-      t.phone = f.phone.value.trim();
-      t.fee_per_session = Number(f.fee_per_session.value || 0);
-      if (state.tempTutorAvatarData) t.avatar_url = state.tempTutorAvatarData;
-      if (!IS_PREVIEW && supabase) {
-        supabase.from('users_profile').update({
-          full_name: t.full_name,
-          phone: t.phone,
-          fee_per_session: t.fee_per_session,
-          avatar_url: t.avatar_url
-        }).eq('id', tutorId);
-      }
+      const changes = {
+        full_name: f.full_name.value.trim(),
+        phone: f.phone.value.trim(),
+        fee_per_session: Number(f.fee_per_session.value || 0),
+        avatar_url: state.tempTutorAvatarData || t.avatar_url
+      };
+      if (!await trySave('users_profile', tutorId, changes)) return;
+      Object.assign(t, changes);
       saveLocalDb();
       state.tempTutorAvatarData = null;
       closeModal();
@@ -1007,7 +1023,7 @@
       render();
     }
 
-    function saveUser(e, roleType) {
+    async function saveUser(e, roleType) {
       e.preventDefault();
       const f = e.target;
       const initials = f.full_name.value.trim().split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -1015,7 +1031,7 @@
         ? state.tempTutorAvatarData
         : `https://placehold.co/120x120/${roleType === 'tutor' ? 'C7B8FA' : 'F4B8E4'}/18181B.png?text=${initials}`;
       const newUser = {
-        id: (roleType === 'tutor' ? 'tutor-' : 'ortu-') + Date.now(),
+        id: crypto.randomUUID(),
         full_name: f.full_name.value.trim(),
         username: f.username.value.trim(),
         password_hash: f.password_hash.value.trim(),
@@ -1025,9 +1041,7 @@
         avatar_url: avatarUrl,
         is_active: true
       };
-      if (!IS_PREVIEW && supabase) {
-        supabase.from('users_profile').insert([newUser]);
-      }
+      if (!await dbInsert(e, 'users_profile', newUser)) return;
       state.db.users_profile.push(newUser);
       saveLocalDb();
       state.tempTutorAvatarData = null;
@@ -1077,11 +1091,11 @@
       `);
     }
 
-    function saveStudent(e) {
+    async function saveStudent(e) {
       e.preventDefault();
       const f = e.target;
       const stu = {
-        id: 'stu-' + Date.now(),
+        id: crypto.randomUUID(),
         student_name: f.student_name.value.trim(),
         parent_id: f.parent_id.value,
         grade_level: f.grade_level.value.trim(),
@@ -1089,9 +1103,7 @@
         latitude: Number(f.latitude.value || 0),
         longitude: Number(f.longitude.value || 0),
       };
-      if (!IS_PREVIEW && supabase) {
-        supabase.from('students').insert([stu]);
-      }
+      if (!await dbInsert(e, 'students', stu)) return;
       state.db.students.push(stu);
       saveLocalDb();
       closeModal();
@@ -1100,7 +1112,7 @@
     }
 
     function openAddScheduleModal() {
-      const tutors = state.db.users_profile.filter(u => u.role === 'tutor');
+      const tutors = state.db.users_profile.filter(u => u.role === 'tutor' && u.is_active !== false);
       const students = state.db.students;
       openModal(`
         <h3 class="text-xl font-extrabold mb-1">Buat Jadwal Les</h3>
@@ -1143,11 +1155,11 @@
       `);
     }
 
-    function saveSchedule(e) {
+    async function saveSchedule(e) {
       e.preventDefault();
       const f = e.target;
       const sch = {
-        id: 'sch-' + Date.now(),
+        id: crypto.randomUUID(),
         tutor_id: f.tutor_id.value,
         student_id: f.student_id.value,
         subject: f.subject.value.trim(),
@@ -1156,9 +1168,7 @@
         end_time: f.end_time.value,
         status: 'aktif',
       };
-      if (!IS_PREVIEW && supabase) {
-        supabase.from('schedules').insert([sch]);
-      }
+      if (!await dbInsert(e, 'schedules', sch)) return;
       state.db.schedules.push(sch);
       saveLocalDb();
       closeModal();
@@ -1166,19 +1176,23 @@
       render();
     }
 
-    function saveSettings(e) {
+    async function saveSettings(e) {
       e.preventDefault();
       const f = e.target;
-      state.db.app_settings.institution_name = f.institution_name.value.trim();
-      state.db.app_settings.max_radius_meters = Number(f.max_radius_meters.value || 500);
-      state.db.app_settings.default_fee_per_session = Number(f.default_fee_per_session.value || 75000);
-      if (state.tempLogoData !== null) {
-        state.db.app_settings.logo_url = state.tempLogoData;
-        state.tempLogoData = null;
-      }
-      if (!IS_PREVIEW && supabase) {
-        supabase.from('app_settings').update(state.db.app_settings).eq('id', state.db.app_settings.id);
-      }
+      const cfg = {
+        ...state.db.app_settings,
+        institution_name: f.institution_name.value.trim(),
+        max_radius_meters: Number(f.max_radius_meters.value || 500)
+      };
+      if (state.tempLogoData !== null) cfg.logo_url = state.tempLogoData;
+      if (!IS_PREVIEW && supabase && cfg.id === 'cfg-1') {
+        const { id, ...row } = cfg;
+        const { data, error } = await supabase.from('app_settings').insert([row]).select().single();
+        if (error) return showToast('Gagal menyimpan: ' + error.message, 'error');
+        cfg.id = data.id;
+      } else if (!await trySave('app_settings', cfg.id, cfg)) return;
+      state.db.app_settings = cfg;
+      state.tempLogoData = null;
       saveLocalDb();
       showToast('Pengaturan & Logo DWIBASA berhasil disimpan!');
       render();
@@ -1504,8 +1518,93 @@
       `;
     }
 
+    function askDelete(kind, id) {
+      const isStudent = kind === 'student';
+      const item = (isStudent ? state.db.students : state.db.users_profile).find(x => x.id === id);
+      if (!item) return;
+      if (!isStudent && state.db.students.some(s => s.parent_id === id)) {
+        return showToast('Hapus dulu data siswa milik orang tua ini.', 'error');
+      }
+      if (isStudent && state.db.attendances.some(a => a.student_id === id)) {
+        return showToast('Siswa ini punya riwayat absensi, jadi tidak dapat dihapus.', 'error');
+      }
+      openModal(`
+        <h3 class="text-xl font-extrabold mb-2">Hapus ${escapeHtml(isStudent ? item.student_name : item.full_name)}?</h3>
+        <p class="text-sm text-zinc-500 mb-5">Jadwal terkait tidak akan tampil lagi. Riwayat absensi dan honor tetap tersimpan.</p>
+        <div class="flex gap-2">
+          <button onclick="window.dwibasa.closeModal()" class="flex-1 py-3 rounded-full bg-zinc-100 font-bold text-sm">Batal</button>
+          <button onclick="this.disabled=true;window.dwibasa.confirmDelete('${kind}','${id}')" class="flex-1 py-3 rounded-full bg-rose-600 text-white font-bold text-sm">Hapus</button>
+        </div>
+      `);
+    }
+
+    async function trySave(table, id, values) {
+      try {
+        await dbChange(table, id, values);
+        return true;
+      } catch (err) {
+        showToast('Gagal menyimpan: ' + err.message, 'error');
+        return false;
+      }
+    }
+
+    async function dbInsert(e, table, row) {
+      if (IS_PREVIEW || !supabase) return true;
+      const button = e.submitter;
+      if (button) button.disabled = true;
+      const { error } = await supabase.from(table).insert([row]);
+      if (button) button.disabled = false;
+      if (error) showToast('Gagal menyimpan: ' + error.message, 'error');
+      return !error;
+    }
+
+    // Perubahan ke Supabase; gagal bila baris masih ada tetapi tidak bisa diubah
+    async function dbChange(table, id, values) {
+      if (IS_PREVIEW || !supabase) return;
+      const q = values ? supabase.from(table).update(values) : supabase.from(table).delete();
+      const { data, error } = await q.eq('id', id).select('id');
+      if (error) throw error;
+      if (!data.length) {
+        if (values) throw new Error('Data tidak ditemukan atau ditolak izin database (RLS).');
+        const check = await supabase.from(table).select('id').eq('id', id);
+        if (check.error || check.data.length) throw new Error('Ditolak oleh izin database (RLS).');
+      }
+    }
+
+    async function confirmDelete(kind, id) {
+      const isStudent = kind === 'student';
+      const key = isStudent ? 'student_id' : 'tutor_id';
+      const hasHistory = state.db.attendances.some(a => a[key] === id);
+      try {
+        for (const sch of state.db.schedules.filter(x => x[key] === id)) {
+          if (state.db.attendances.some(a => a.schedule_id === sch.id)) {
+            await dbChange('schedules', sch.id, { status: 'nonaktif' });
+            sch.status = 'nonaktif';
+          } else {
+            await dbChange('schedules', sch.id);
+            state.db.schedules = state.db.schedules.filter(x => x.id !== sch.id);
+          }
+        }
+        if (hasHistory) {
+          // Tutor dengan riwayat dinonaktifkan agar namanya tetap ada di rekap
+          await dbChange('users_profile', id, { is_active: false });
+          state.db.users_profile.find(u => u.id === id).is_active = false;
+        } else {
+          const list = isStudent ? 'students' : 'users_profile';
+          await dbChange(list, id);
+          state.db[list] = state.db[list].filter(x => x.id !== id);
+        }
+        showToast('Data berhasil dihapus.');
+      } catch (err) {
+        showToast('Gagal menghapus: ' + err.message, 'error');
+      }
+      saveLocalDb();
+      closeModal();
+      render();
+    }
+
     function renderAdminUsers() {
-      const tutors = state.db.users_profile.filter(u => u.role === 'tutor');
+      const tutors = state.db.users_profile.filter(u => u.role === 'tutor' && u.is_active !== false);
       const parents = state.db.users_profile.filter(u => u.role === 'orang_tua');
       return `
         <div class="fade-in space-y-6">
@@ -1537,6 +1636,22 @@
                   <button onclick="window.dwibasa.openEditTutorModal('${t.id}')" class="w-9 h-9 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-700 shrink-0" title="Edit Tutor &amp; Foto">
                     <i data-lucide="pencil" class="w-4 h-4"></i>
                   </button>
+                  <button onclick="window.dwibasa.askDelete('user','${t.id}')" class="w-9 h-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center shrink-0" title="Hapus" aria-label="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div>
+            <h2 class="text-base font-extrabold mb-3">Daftar Orang Tua (${parents.filter(p => p.is_active !== false).length})</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${parents.filter(p => p.is_active !== false).map(p => `
+                <div class="bg-white rounded-3xl p-4 border border-zinc-100 shadow-sm flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-sm truncate">${escapeHtml(p.full_name)}</div>
+                    <div class="text-xs text-zinc-500">User: ${escapeHtml(p.username)} • ${escapeHtml(p.phone || '-')}</div>
+                  </div>
+                  <button onclick="window.dwibasa.askDelete('user','${p.id}')" class="w-9 h-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center shrink-0" title="Hapus" aria-label="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                 </div>
               `).join('')}
             </div>
@@ -1554,7 +1669,7 @@
                         <div class="font-extrabold text-sm">${escapeHtml(s.student_name)}</div>
                         <div class="text-xs text-zinc-500">${escapeHtml(s.grade_level)} • Ortu: ${escapeHtml(parent ? parent.full_name : '-')}</div>
                       </div>
-                      <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-[10px] font-bold">Aktif</span>
+                      <button onclick="window.dwibasa.askDelete('student','${s.id}')" class="w-9 h-9 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center shrink-0" title="Hapus" aria-label="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </div>
                     <div class="mt-2.5 text-xs text-zinc-600 flex items-center gap-1.5">
                       <i data-lucide="map-pin" class="w-3.5 h-3.5 text-zinc-400 shrink-0"></i>
@@ -1580,7 +1695,7 @@
             <button onclick="window.dwibasa.openAddScheduleModal()" class="px-4 py-2.5 rounded-full bg-zinc-900 text-white text-xs font-bold shrink-0">+ Jadwal</button>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            ${state.db.schedules.map(sch => {
+            ${state.db.schedules.filter(x => x.status !== 'nonaktif').map(sch => {
               const tutor = state.db.users_profile.find(u => u.id === sch.tutor_id);
               const stu = state.db.students.find(s => s.id === sch.student_id);
               return `
@@ -1698,7 +1813,7 @@
         <div class="fade-in space-y-5 max-w-xl">
           <div>
             <h1 class="text-2xl font-extrabold">Pengaturan <span class="hl-lavender">DWIBASA</span></h1>
-            <p class="text-sm text-zinc-500">Konfigurasi logo lembaga, radius GPS, dan tarif honor default.</p>
+            <p class="text-sm text-zinc-500">Konfigurasi logo lembaga, dan radius GPS.</p>
           </div>
           <form onsubmit="window.dwibasa.saveSettings(event)" class="bg-white rounded-3xl p-6 border border-zinc-100 shadow-sm space-y-4">
             <div>
@@ -1732,10 +1847,6 @@
             <div>
               <label class="text-xs font-bold text-zinc-700">Radius Toleransi GPS (Meter)</label>
               <input required type="number" name="max_radius_meters" value="${cfg.max_radius_meters}" class="w-full mt-1 px-4 py-3 rounded-2xl border border-zinc-200 text-sm" />
-            </div>
-            <div>
-              <label class="text-xs font-bold text-zinc-700">Tarif Default Honor / Sesi (Rp)</label>
-              <input required type="number" name="default_fee_per_session" value="${cfg.default_fee_per_session}" class="w-full mt-1 px-4 py-3 rounded-2xl border border-zinc-200 text-sm" />
             </div>
             <button type="submit" class="w-full bg-zinc-900 text-white py-3.5 rounded-full font-bold text-sm">Simpan Pengaturan</button>
           </form>
@@ -1931,7 +2042,7 @@
       const myStudents = state.db.students.filter(s => s.parent_id === state.currentUser.id);
       const stuIds = myStudents.map(s => s.id);
       const myAtt = state.db.attendances.filter(a => stuIds.includes(a.student_id));
-      const mySch = state.db.schedules.filter(s => stuIds.includes(s.student_id));
+      const mySch = state.db.schedules.filter(s => s.status !== 'nonaktif' && stuIds.includes(s.student_id));
 
       return `
         <div class="fade-in space-y-6">
@@ -2143,6 +2254,8 @@
       setFilterPay: (p) => { state.filterPayStatus = p; render(); },
       setFilterTutor: (t) => { state.filterTutorId = t; render(); },
       printRekapPDF,
+      askDelete,
+      confirmDelete,
       openAddUserModal,
       openEditTutorModal,
       updateTutor,
@@ -2164,6 +2277,34 @@
     (async () => {
       if (!IS_PREVIEW && supabase) await autoSetupDatabase();
       render();
+    })();
+  </script>
+  <div id="install-banner" hidden style="position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;z-index:100001;background:#18181B;color:#fff;border-radius:20px;padding:14px 16px;box-shadow:0 12px 32px rgba(0,0,0,.25);font-size:13px;">
+    <strong>Pasang aplikasi DWIBASA</strong>
+    <div id="install-text" style="margin:4px 0 10px;color:#d4d4d8;">Buka lebih cepat langsung dari layar utama.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button id="install-later" style="padding:8px 14px;font-weight:700;">Nanti</button>
+      <button id="install-now" style="padding:8px 16px;border-radius:99px;background:#C7B8FA;color:#18181B;font-weight:700;">Pasang</button>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const el = id => document.getElementById(id);
+      const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      window.showInstallBanner = () => {
+        if (!installed && !sessionStorage.getItem('install_later')) el('install-banner').hidden = false;
+      };
+      el('install-later').onclick = () => { sessionStorage.setItem('install_later', '1'); el('install-banner').hidden = true; };
+      el('install-now').onclick = async () => {
+        el('install-banner').hidden = true;
+        if (window.installEvent) { window.installEvent.prompt(); window.installEvent = null; }
+      };
+      window.addEventListener('appinstalled', () => el('install-banner').hidden = true);
+      if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+        el('install-text').textContent = 'Di Safari: ketuk tombol Bagikan, lalu "Tambah ke Layar Utama".';
+        el('install-now').remove();
+        showInstallBanner();
+      } else if (window.installEvent) showInstallBanner();
     })();
   </script>
 </body>
