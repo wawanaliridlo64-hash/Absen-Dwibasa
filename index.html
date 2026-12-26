@@ -22,14 +22,7 @@
   <link rel="apple-touch-icon" id="app-icon" />
   <script>
     (() => {
-      const icon = n => {
-        const c = document.createElement('canvas'); c.width = c.height = n;
-        const x = c.getContext('2d');
-        x.fillStyle = '#C7B8FA'; x.fillRect(0, 0, n, n);
-        x.fillStyle = '#18181B'; x.font = `bold ${n * 0.38}px sans-serif`;
-        x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('DB', n / 2, n / 2);
-        return c.toDataURL('image/png');
-      };
+      const icon = n => `https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgFADffYyTzl0w6CLPYMZ2MDdpnobXa2wWA50pCzSDVkt8ZcEWBDIknII-zSS8V7Qh_v80tUe_3zjbfonDW1N-dyePyZnZC15SjvG-zepc4ha-M9namIlgBsewMyqpEgca018o0NIpM1yGTuHpFJd_R0U8G7LOuNw31WXpAiJ7zGuRfnqnOpGPEjJxZke0/s${n}-c-rp/dwibasa.jpeg`;
       const url = location.href.split(/[?#]/)[0];
       const manifest = {
         name: 'DWIBASA Home Tutor', short_name: 'DWIBASA', start_url: url, scope: new URL('./', url).href,
